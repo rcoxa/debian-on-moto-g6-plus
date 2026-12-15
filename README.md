@@ -71,7 +71,7 @@ On a Linux build host, [compile the board device tree and display drivers](docs/
 3. Bring up audio routing, Bluetooth, cameras, sensors, modem and power management.
 4. Validate a standalone boot before offering an installation path.
 
-Contributions and careful hardware reports are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Keep device dumps, firmware, network names, passwords, phone identifiers and private keys out of issues and pull requests.
+**Forks are welcome.** Only the owner updates this repository. Pull requests are disabled. For a hardware report, read the [privacy checklist](CONTRIBUTING.md) before opening an issue. Share only a short summary and omit any identifying data.
 
 ## Credits and licensing
 

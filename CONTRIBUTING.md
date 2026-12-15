@@ -1,6 +1,6 @@
-# Contributing
+# Working in a fork or reporting a problem
 
-Current priorities include testing other Evert hardware variants, documenting the boot chain, getting a working ALSA UCM profile and measuring power use.
+This public repository is maintained by its owner. You can clone it or fork it and make changes in your own copy. Pull requests are disabled. Issues are open for sanitized hardware reports and technical questions.
 
 ## Hardware reports
 
@@ -10,12 +10,12 @@ Share only the fields relevant to the issue.
 - Display and touch controller, if known.
 - Git commit, kernel release, Debian release and active CPU count.
 - What you tested, what you expected, what happened and whether the result survived a restart.
-- A short sanitized excerpt if it helps reproduce the problem. State how the phone returned to its original OS.
+- A brief description in your own words of how the phone returned to its original OS.
 
-Please omit serial numbers, IMEI, account details, personal paths, network addresses, SSIDs, credentials, full logs, boot images, partition dumps, firmware and calibration files. The project has no public installation procedure. A build-only report is useful.
+Please omit IMEI, serial numbers, MAC and IP addresses, usernames, hostnames, home directory paths, network names, email addresses, passwords and tokens. Keep logs, screenshots, boot images, partition dumps, firmware and calibration files private. The project has no public installation procedure. A build-only report is useful.
 
-## Changes
+## Checks for your own copy
 
-Keep a change focused on one subsystem. Run `python3 tests/check.py` before committing. For board and display changes, follow the [cross-build check](docs/build.md). Include host versions and whether the change was compiled, emulated or tested on hardware. Record failures as well as successes. A successful build alone cannot establish hardware support.
+Run `python3 tests/check.py` and review the staged changes before committing. From a Git checkout, `python3 tests/privacy.py --staged` scans staged files and `python3 tests/privacy.py --history HEAD` checks reachable history. The scanner reports the type of finding and an object ID prefix. It never prints the matched text. It can miss data, so review the files and your Git author settings yourself.
 
-Preserve upstream source attribution and SPDX identifiers. Submit only material you have the right to share.
+For board and display changes, follow the [cross-build check](docs/build.md). Distinguish compilation, emulation and hardware tests. Keep upstream source attribution and SPDX identifiers intact and share only material you have the right to publish.
