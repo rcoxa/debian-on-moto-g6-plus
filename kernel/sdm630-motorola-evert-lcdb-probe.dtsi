@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+&spmi_bus {
+	pmic@3 {
+		/* The LDO and NCP have identical voltage magnitudes and a single enable. */
+		pm660l_lcdb_ldo: pm660l_lcdb_ncp: regulator@ec00 {
+			compatible = "motorola,evert-pm660l-lcdb";
+			reg = <0xec00>;
+			interrupts = <0x3 0xec 0x1 IRQ_TYPE_EDGE_RISING>;
+			regulator-name = "evert-lcd-bias";
+			regulator-min-microvolt = <5500000>;
+			regulator-max-microvolt = <5500000>;
+		};
+	};
+};

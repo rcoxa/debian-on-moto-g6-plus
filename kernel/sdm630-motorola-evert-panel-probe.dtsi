@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Tianma panel variant reported by Evert PVT1, display ID 0x40d91a. */
+
+#include <dt-bindings/gpio/gpio.h>
+
+&rpm_requests {
+	regulators-1 {
+		vreg_l1a_dsi: l1 {
+			regulator-min-microvolt = <1150000>;
+			regulator-max-microvolt = <1250000>;
+			regulator-allow-set-load;
+		};
+
+		vreg_l11a_panel: l11 {
+			regulator-min-microvolt = <1880000>;
+			regulator-max-microvolt = <1950000>;
+		};
+	};
+};
+
+&mdss {
+	status = "okay";
+};
+
+&mdss_dsi0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	vdda-supply = <&vreg_l1a_dsi>;
+	pinctrl-names = "default", "sleep";
+	pinctrl-0 = <&evert_panel_reset_default>;
+	pinctrl-1 = <&evert_panel_reset_sleep>;
+
+	status = "okay";
+
+	panel@0 {
+		compatible = "motorola,evert-tianma-hx8399";
+		reg = <0>;
+		reset-gpios = <&tlmm 53 GPIO_ACTIVE_LOW>;
+		backlight = <&pm660l_wled>;
+		vddio-supply = <&vreg_l11a_panel>;
+		lcd-ldo-supply = <&pm660l_lcdb_ldo>;
+		lcd-ncp-supply = <&pm660l_lcdb_ncp>;
+
+		port {
+			evert_panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1 2 3>;
+	remote-endpoint = <&evert_panel_in>;
+};
+
+&mdss_dsi0_phy {
+	vcca-supply = <&vreg_l1b_0p925>;
+	status = "okay";
+};
+
+&mmss_smmu {
+	status = "okay";
+};
+
+&pm660l_wled {
+	qcom,enabled-strings = <0 1>;
+	qcom,current-limit-microamp = <25000>;
+	qcom,current-boost-limit = <970>;
+	qcom,ovp-millivolt = <29600>;
+	qcom,switching-freq = <800>;
+	qcom,cabc;
+	status = "okay";
+};
+
+&tlmm {
+	evert_panel_reset_default: panel-reset-default-state {
+		pins = "gpio53";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	evert_panel_reset_sleep: panel-reset-sleep-state {
+		pins = "gpio53";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+};

@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/display/panel/motorola,evert-tianma-hx8399.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Motorola Evert Tianma HX8399 MIPI DSI panel
+
+maintainers:
+  - DRM development list <dri-devel@lists.freedesktop.org>
+
+description:
+  Tianma 5.93-inch 1080 by 2160 LCD fitted to some Motorola Moto G6 Plus
+  handsets. It uses a four-lane MIPI DSI video link and a separate backlight.
+
+allOf:
+  - $ref: panel-common.yaml#
+
+properties:
+  compatible:
+    const: motorola,evert-tianma-hx8399
+
+  reg:
+    maxItems: 1
+
+  reset-gpios:
+    maxItems: 1
+
+  backlight: true
+
+  vddio-supply:
+    description: Panel I/O power from PM660 L11.
+
+  lcd-ldo-supply:
+    description: Positive LCD bias from the PM660L LCDB.
+
+  lcd-ncp-supply:
+    description: Negative LCD bias from the PM660L LCDB, in absolute microvolts.
+
+  port: true
+
+required:
+  - compatible
+  - reg
+  - reset-gpios
+  - backlight
+  - vddio-supply
+  - lcd-ldo-supply
+  - lcd-ncp-supply
+  - port
+
+unevaluatedProperties: false

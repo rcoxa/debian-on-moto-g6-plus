@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Motorola Moto G6 Plus (evert PVT1), headless bring-up.
+ * Board data from Motorola's sdm630-evert-pvt1.dts and the running FDT.
+ * RPM and peripheral bindings follow the sdm660-mainline SDM630 port.
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/arm/qcom,ids.h>
+#include "sdm630.dtsi"
+#include "pm660.dtsi"
+#include "pm660l.dtsi"
+
+/ {
+	model = "Motorola Moto G6 Plus (evert PVT1)";
+	compatible = "motorola,evert", "qcom,sdm630";
+	chassis-type = "handset";
+
+	qcom,msm-id = <QCOM_ID_SDM630 0>;
+	qcom,board-id = <0x46 0xc100>, <0x47 0xc100>;
+
+	/*
+	 * Match the path used by the Motorola FDT. The first bank is the same
+	 * in the live FDT of this unit. Leave higher RAM to the bootloader.
+	 */
+	/delete-node/ memory@80000000;
+	memory {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x80000000>;
+	};
+
+	reserved-memory {
+		/* Keep the bootloader's active splash and adjacent DFPS page reserved. */
+		framebuffer@9d400000 {
+			reg = <0x0 0x9d400000 0x0 0x2400000>;
+			no-map;
+		};
+
+		tzlog-bck@aefcf000 {
+			reg = <0x0 0xaefcf000 0x0 0x3000>;
+			no-map;
+		};
+
+		wdog-cpuctx@aefd2000 {
+			reg = <0x0 0xaefd2000 0x0 0x2e000>;
+			no-map;
+		};
+
+		ramoops@af000000 {
+			compatible = "ramoops";
+			/* Match the effective record/console/pmsg offsets of the installed 4.4. */
+			reg = <0x0 0xaf000000 0x0 0xa0000>;
+			record-size = <0x20000>;
+			console-size = <0x40000>;
+			pmsg-size = <0x40000>;
+			no-map;
+		};
+
+		memory@af0a0000 {
+			/* Includes Motorola's separate ramoops annotation area. */
+			reg = <0x0 0xaf0a0000 0x0 0x20000>;
+			no-map;
+		};
+	};
+
+	vph_pwr: regulator-vph-pwr {
+		compatible = "regulator-fixed";
+		regulator-name = "vph_pwr";
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+/* Preserve the reservation without assigning it to the modem for this boot. */
+&rmtfs_mem {
+	/delete-property/ compatible;
+	/delete-property/ qcom,client-id;
+	/delete-property/ qcom,vmid;
+};
+
+&adsp_pil {
+	status = "disabled";
+};
+
+&rpm_requests {
+	regulators-0 {
+		compatible = "qcom,rpm-pm660l-regulators";
+
+		vdd_s2-supply = <&vph_pwr>;
+		vdd_bob-supply = <&vph_pwr>;
+		vdd_l1_l9_l10-supply = <&vreg_s2b_1p05>;
+		vdd_l3_l5_l7_l8-supply = <&vreg_bob>;
+		vdd_l4_l6-supply = <&vreg_bob>;
+
+		vreg_s2b_1p05: s2 {
+			regulator-min-microvolt = <1050000>;
+			regulator-max-microvolt = <1050000>;
+		};
+
+		vreg_l1b_0p925: l1 {
+			regulator-min-microvolt = <800000>;
+			regulator-max-microvolt = <925000>;
+		};
+
+		vreg_l4b_2p95: l4 {
+			regulator-min-microvolt = <2900000>;
+			regulator-max-microvolt = <2950000>;
+			regulator-allow-set-load;
+		};
+
+		vreg_l7b_3p125: l7 {
+			regulator-min-microvolt = <2700000>;
+			regulator-max-microvolt = <3125000>;
+		};
+
+		vreg_bob: bob {
+			regulator-min-microvolt = <3300000>;
+			regulator-max-microvolt = <3600000>;
+		};
+	};
+
+	regulators-1 {
+		compatible = "qcom,rpm-pm660-regulators";
+
+		vdd_s4-supply = <&vph_pwr>;
+		vdd_l8_l9_l10_l11_l12_l13_l14-supply = <&vreg_s4a_2p04>;
+
+		vreg_s4a_2p04: s4 {
+			regulator-min-microvolt = <1805000>;
+			regulator-max-microvolt = <2040000>;
+		};
+
+		vreg_l8a_1p8: l8 {
+			regulator-min-microvolt = <1750000>;
+			regulator-max-microvolt = <1900000>;
+			regulator-allow-set-load;
+		};
+
+		vreg_l10a_1p8: l10 {
+			regulator-min-microvolt = <1780000>;
+			regulator-max-microvolt = <1950000>;
+			regulator-allow-set-load;
+		};
+	};
+};
+
+&sdhc_1 {
+	max-frequency = <52000000>;
+	no-sd;
+	no-sdio;
+	vmmc-supply = <&vreg_l4b_2p95>;
+	vqmmc-supply = <&vreg_l8a_1p8>;
+
+	status = "okay";
+};
+
+&qusb2phy0 {
+	vdd-supply = <&vreg_l1b_0p925>;
+	vdda-pll-supply = <&vreg_l10a_1p8>;
+	vdda-phy-dpdm-supply = <&vreg_l7b_3p125>;
+
+	status = "okay";
+};
+
+&usb3 {
+	/* Use the existing USB2 lanes of the primary controller. */
+	qcom,select-utmi-as-pipe-clk;
+
+	status = "okay";
+};
+
+&usb3_dwc3 {
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	phys = <&qusb2phy0>;
+	phy-names = "usb2-phy";
+};
+
+&pon_pwrkey {
+	status = "okay";
+};

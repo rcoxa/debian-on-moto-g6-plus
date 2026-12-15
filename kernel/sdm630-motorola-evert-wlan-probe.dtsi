@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* WCN3990 VREG assignments from the Evert PVT1 factory device tree. */
+
+&rpm_requests {
+	regulators-1 {
+		/* PM660 LDO inputs, Teller schematic sheet 14. L9 inherits S4A. */
+		vdd_s5-supply = <&vph_pwr>;
+		vdd_l5-supply = <&vreg_s2b_1p05>;
+		vdd_l1_l6_l7-supply = <&evert_wlan_s5a>;
+		vdd_l15_l16_l17_l18_l19-supply = <&vreg_bob>;
+
+		evert_wlan_s5a: s5 {
+			/* S5A has 8 mV steps. 1.344 V is the highest stock-valid step. */
+			regulator-min-microvolt = <1344000>;
+			regulator-max-microvolt = <1350000>;
+		};
+
+		evert_wlan_cx: l5 {
+			regulator-min-microvolt = <848000>;
+			regulator-max-microvolt = <848000>;
+		};
+
+		evert_wlan_rfa: l6 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1370000>;
+		};
+
+		evert_wlan_xo: l9 {
+			regulator-min-microvolt = <1750000>;
+			regulator-max-microvolt = <1900000>;
+		};
+
+		evert_wlan_ch0: l19 {
+			regulator-min-microvolt = <3200000>;
+			regulator-max-microvolt = <3400000>;
+		};
+	};
+};
+
+&wifi {
+	vdd-0.8-cx-mx-supply = <&evert_wlan_cx>;
+	vdd-1.8-xo-supply = <&evert_wlan_xo>;
+	vdd-1.3-rfa-supply = <&evert_wlan_rfa>;
+	vdd-3.3-ch0-supply = <&evert_wlan_ch0>;
+	status = "okay";
+};

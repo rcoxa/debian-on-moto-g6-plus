@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* For the Evert PVT1 with Goodix GT917D, sensor ID 0. */
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+&rpm_requests {
+	regulators-0 {
+		vreg_l3b_touch_2p6: l3 {
+			regulator-min-microvolt = <2600000>;
+			regulator-max-microvolt = <2600000>;
+		};
+	};
+};
+
+&blsp_i2c3 {
+	status = "okay";
+
+	touchscreen@5d {
+		compatible = "goodix,gt917d";
+		reg = <0x5d>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <67 IRQ_TYPE_EDGE_FALLING>;
+		irq-gpios = <&tlmm 67 GPIO_ACTIVE_HIGH>;
+		/* Goodix drives literal 0/1 levels during address selection. */
+		reset-gpios = <&tlmm 66 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&evert_touch_irq>;
+		AVDD28-supply = <&vreg_l3b_touch_2p6>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <2160>;
+	};
+};
+
+&tlmm {
+	evert_touch_irq: touch-irq-state {
+		pins = "gpio67";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+};

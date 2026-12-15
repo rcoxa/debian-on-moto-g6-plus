@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+&adreno_gpu {
+	status = "okay";
+};
+
+&adreno_gpu_zap {
+	/* Use the signed image extracted from the original Evert firmware. */
+	firmware-name = "qcom/a508_zap.mdt";
+};

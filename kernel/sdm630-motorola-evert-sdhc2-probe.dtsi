@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+#include <dt-bindings/gpio/gpio.h>
+
+/* PM660L L5 supplies the card and L2 supplies I/O, as in the active FDT. */
+&rpm_requests {
+	regulators-0 {
+		vdd_l2-supply = <&vreg_bob>;
+
+		evert_sd_vmmc: l5 {
+			/* PM660L's nearest supported steps around the stock 2.95 V. */
+			regulator-min-microvolt = <2944000>;
+			regulator-max-microvolt = <2952000>;
+			regulator-allow-set-load;
+		};
+
+		evert_sd_vqmmc: l2 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <2952000>;
+			regulator-allow-set-load;
+		};
+	};
+};
+
+&sdc2_state_on {
+	cd-pins {
+		pins = "gpio54";
+		function = "gpio";
+		bias-pull-up;
+		drive-strength = <2>;
+	};
+};
+
+&sdc2_state_off {
+	cd-pins {
+		pins = "gpio54";
+		function = "gpio";
+		bias-disable;
+		drive-strength = <2>;
+	};
+};
+
+&sdhc_2 {
+	vmmc-supply = <&evert_sd_vmmc>;
+	vqmmc-supply = <&evert_sd_vqmmc>;
+	/* The running Motorola DT reports raw GPIO54 high as card present. */
+	cd-gpios = <&tlmm 54 GPIO_ACTIVE_HIGH>;
+	disable-wp;
+	no-mmc;
+	no-sdio;
+	no-1-8-v;
+	max-frequency = <50000000>;
+	status = "okay";
+};
