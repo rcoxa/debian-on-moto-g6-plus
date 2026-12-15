@@ -12,6 +12,15 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 1024 * 1024
+# Public upstream revisions, public source archive and tracked package list.
+# No private artifact digest is permitted, including in test fixtures.
+PUBLIC_DIGESTS = {
+    "0118400a8373373d698f86f4a123f190d423a7ca",
+    "608a227567373f0274617e8829398fb0c1f1c1a5",
+    "b7f3dffed22bff1a801d38901c61bc8943d6e5a6564ff299a7df97ef839fed6e",
+    "cde45cac486080839d7e7e0aeb5b71e7f4904f1d640b3d60808a222c945a959d",
+}
+DIGEST = re.compile(r"(?i)(?<![a-f0-9])[a-f0-9]{24,}(?![a-f0-9])")
 RULES = {
     "device identifier": r"(?<![\w])(?:\d{14,16}|\d{18,22})(?![\w])",
     "hardware address": r"(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])"
@@ -41,6 +50,8 @@ IP_CANDIDATE = re.compile(
 
 def findings(text):
     hits = set()
+    if any(d.lower() not in PUBLIC_DIGESTS for d in DIGEST.findall(text)):
+        hits.add("unreviewed digest or identifier")
     for name, pattern in RULES.items():
         if re.search(pattern, text, re.IGNORECASE):
             hits.add(name)
@@ -82,34 +93,38 @@ def audit(ref):
         commits = git("rev-list", tip).decode().splitlines()
     for commit in commits:
         if commit:
-            body = git("cat-file", "commit", commit).decode()
+            # Exclude only structural Git IDs in the headers, never message lines.
+            headers, message = git("cat-file", "commit", commit).decode().split("\n\n", 1)
+            body = "\n".join(l for l in headers.splitlines()
+                             if not re.fullmatch(r"(?:tree|parent) [a-f0-9]{40,64}", l))
+            body += "\n" + message
             for kind in findings(body):
-                problems.add((commit[:12], kind))
+                problems.add(("commit", kind))
         for mode, oid, name in entries(commit):
-            label = hashlib.sha256(name.encode()).hexdigest()[:12]
+            label = "file"
             if mode not in ("100644", "100755") or SENSITIVE_PATH.search(name) or findings(name):
                 problems.add((label, "sensitive path or special entry"))
             if oid in seen:
                 continue
             seen.add(oid)
             if int(git("cat-file", "-s", oid)) > MAX_BYTES:
-                problems.add((oid[:12], "large file requires review"))
+                problems.add((label, "large file requires review"))
                 continue
             data = git("cat-file", "blob", oid)
             try:
                 text = data.decode("utf-8")
             except UnicodeDecodeError:
-                problems.add((oid[:12], "non-text data"))
+                problems.add((label, "non-text data"))
                 continue
             if b"\0" in data:
-                problems.add((oid[:12], "binary data"))
+                problems.add((label, "binary data"))
             # Resolve version number collisions only for this exact inventory.
             hits = findings(text)
             if name == "mobile/packages-2026-12-15.tsv" and hashlib.sha256(data).hexdigest() == (
                     "cde45cac486080839d7e7e0aeb5b71e7f4904f1d640b3d60808a222c945a959d"):
                 hits.discard("network address")
             for kind in hits:
-                problems.add((oid[:12], kind))
+                problems.add((label, kind))
     for label, reason in sorted(problems):
         print(f"Review {label} ({reason})", file=sys.stderr)
     print(f"Checked {len(seen)} unique files across {len(commits)} snapshots. Findings: {len(problems)}")

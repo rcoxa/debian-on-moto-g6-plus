@@ -6,8 +6,13 @@ export LC_ALL=C
 umask 077
 
 fail() { printf 'evert: %s\n' "$*" >&2; exit 1; }
-[[ $# == 1 ]] || fail 'Usage: bash kernel/check-build.sh KERNEL_CHECKOUT_OR_TAR_GZ'
+[[ $# == 1 || $# == 2 ]] || fail 'Usage: bash kernel/check-build.sh KERNEL_CHECKOUT_OR_TAR_GZ [NEW_OUTPUT_DIR]'
 [[ $EUID != 0 ]] || fail 'Use an unprivileged account for this build.'
+[[ ${JOBS:-4} =~ ^[1-9][0-9]*$ ]] || fail 'JOBS must be a positive integer.'
+if [[ $# == 2 ]]; then
+    [[ -n $2 && ! -e $2 && ! -L $2 ]] || fail 'Choose a new output directory.'
+fi
+export KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=evert KBUILD_BUILD_TIMESTAMP='1970-01-01 00:00:00 UTC'
 kernel=$(realpath -e -- "$1")
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 rev=0118400a8373373d698f86f4a123f190d423a7ca
@@ -22,7 +27,7 @@ else
 fi
 [[ ! -e $kernel/.config ]] || fail 'Use an unconfigured source tree.'
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}
-for tool in python3 make fdtget "${CROSS_COMPILE}gcc"; do
+for tool in python3 make fdtget "${CROSS_COMPILE}gcc" "${CROSS_COMPILE}readelf" flex bison bc gcc; do
     command -v "$tool" >/dev/null || fail "Missing $tool"
 done
 tmp=$(realpath -e -- "${TMPDIR:-/tmp}")
@@ -68,3 +73,9 @@ for object in "$panel" "$bias"; do
 done
 printf 'Board: %s\n' "$(fdtget "$blob" / model)"
 printf 'OK: device tree, Tianma HX8399 panel and PM660L display bias objects.\n'
+if [[ $# == 2 ]]; then
+    mkdir -- "$2"
+    cp -- "$blob" "$out/$panel" "$out/$bias" "$2/"
+    (cd -- "$2" && sha256sum -- *.dtb *.o > SHA256SUMS && sha256sum -c SHA256SUMS)
+    printf 'Saved three development files and their checksums. Keep these files local.\n'
+fi

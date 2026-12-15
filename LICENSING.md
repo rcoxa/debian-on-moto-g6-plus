@@ -9,3 +9,7 @@ Existing file-specific terms and copyright notices take precedence. The device t
 - Debian packages are identified by name and version. The package binaries, firmware, calibration data and device-specific credentials are excluded.
 
 The project license covers the original work in this repository. Upstream software and device firmware remain subject to their own licenses.
+
+## Host utilities
+
+Obtain ADB and fastboot from [Debian](https://packages.debian.org/trixie/adb) or [Google](https://developer.android.com/tools/releases/platform-tools). The [Android SDK terms](https://developer.android.com/studio/terms) distinguish the distributed SDK from components under their own open-source licenses in sections 3.4 and 3.5. This project does not mirror the SDK archives or executables. No redistribution permission has been established here for Motorola's Windows installer. Use the [official driver page](https://en-us.support.motorola.com/app/answers/detail/a_id/88481) when needed.

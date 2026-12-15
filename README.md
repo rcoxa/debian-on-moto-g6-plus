@@ -2,9 +2,18 @@
 
 Run **Debian 13 (Trixie) arm64** on the **Motorola Moto G6 Plus** with a mainline-based Linux kernel, Phosh and a touchscreen. The goal is a phone that boots straight into Debian, keeps its own data and can double as a small Linux server.
 
-> **Experimental · One tested handset · No installer yet**
+> [!CAUTION]
+> **One exact test device only. Proceed entirely at your own risk.**
 >
-> The lab phone runs Debian from RAM during a temporary USB boot. It returns to its installed OS on reboot. This repository contains source components, a host-side build check and test results. It has no ready-to-flash image. Keep your current operating system and recovery path intact.
+> The only tested unit is a Motorola Moto G6 Plus **XT1926-8, evert, retbr, PVT1, 0xC100, Tianma HX8399 and Goodix GT917D**. Stop if any detail differs or is unknown. Even a second XT1926-8 can contain different parts. No other G6 model, regional SKU, replacement screen or similar Snapdragon phone is covered. There is no guarantee this will work on another unit, even with matching specifications.
+>
+> **Unlocking wipes user data. Experimental software can corrupt storage, disable charging or recovery, damage hardware or permanently brick the phone.** A temporary boot can still run code with full access to storage. A return to Android or another installed system is never guaranteed. Keep verified backups off the phone and a working recovery plan. Do not use a phone you depend on.
+
+## Start here
+
+1. **To build on your computer**, leave the phone disconnected. Follow the [Linux and Windows instructions](docs/build.md). The [Linux script](build.sh) and [Windows launcher](build.bat) compile the board description and two drivers. No phone, unlocking, ADB or firmware is required.
+2. **To compare hardware**, read the [component inventory](docs/hardware.md) and [USB and bootloader checklist](docs/prerequisites.md). These checks never require unlocking. The lab's custom boot requires an already unlocked bootloader. Do not unlock a phone just to try this repository.
+3. **To understand the experiment**, read [how the lab boots Debian](docs/architecture.md) and [what was measured](docs/validation.md). The lab phone ran from RAM with a separate recovery OS and previously staged files. There is no installer, bootable image or complete phone build here. **Never flash the outputs.**
 
 ## Which phone?
 
@@ -14,12 +23,15 @@ Run **Debian 13 (Trixie) arm64** on the **Motorola Moto G6 Plus** with a mainlin
 | Codename and market | `evert`, Brazilian retail channel `retbr` |
 | Board | PVT1, hardware revision `0xC100` |
 | SoC and GPU | Qualcomm Snapdragon 630 (SDM630), ARM64, Adreno 508 |
-| Memory and storage | 4 GB RAM class, 64 GB eMMC class. Linux reported 3,662,104 KiB usable RAM and 58.2 GiB of eMMC. |
+| Memory and storage | 4 GB RAM class, Samsung DH6DMB 64 GB eMMC. Linux reported 3,662,104 KiB usable RAM and 58.2 GiB of eMMC. |
 | Display | Tianma HX8399, 5.93 inches, 1080 × 2160, MIPI DSI |
-| Touch | Goodix GT917D at I²C address `0x5d` |
+| Touch | Goodix GT917D, ten touch slots |
 | Wireless | Qualcomm WCN3990, `ath10k_snoc` |
+| Audio | Cirrus Logic CS47L35 codec and CS35L35 speaker amplifier |
+| Sensors | Bosch BMI160, AKM AK09918 and Eminent EPL259x |
+| Power | Qualcomm PM660 and PM660L |
 
-**Only this combination has been tested.** Other XT1926 variants and alternative touch or panel assemblies are unverified. The Moto G6 and G6 Play are different targets. Some Android properties on this handset say `sdm660`. The board device tree identifies SDM630.
+The Moto G6 and G6 Play are different targets. Some Android properties on this handset say `sdm660`. The board device tree identifies SDM630. The [detailed inventory](docs/hardware.md) distinguishes observed chips from family specifications and unconfirmed parts.
 
 If Android is running and ADB is already authorized, these read-only queries help identify the phone. Compare the values with the table above.
 
@@ -29,6 +41,8 @@ adb shell getprop ro.boot.hardware.sku
 adb shell getprop ro.boot.carrier
 adb shell getprop ro.boot.hwrev
 ```
+
+These properties cannot identify a replacement panel. Stop if the screen or touch part is unknown. Never post a full property dump, USB device list, unlock string or log.
 
 ## What works on the phone?
 
@@ -55,7 +69,7 @@ Start with Python 3.10 or newer. The local check uses the standard library and r
 python3 tests/check.py
 ```
 
-On a Linux build host, [compile the board device tree and display drivers](docs/build.md) against the pinned kernel revision. The test uses an isolated copy of the kernel. It does not connect to a handset.
+The [build guide](docs/build.md) covers the tested Debian 13 x86-64 host and Windows 11 with Ubuntu 24.04 on WSL2. Both compile ARM64 code in Linux. Windows can also run the offline Python checks directly.
 
 | Directory | Contents |
 | --- | --- |

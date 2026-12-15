@@ -4,7 +4,7 @@
 
 import unittest
 
-from privacy import SENSITIVE_PATH, findings
+from privacy import PUBLIC_DIGESTS, SENSITIVE_PATH, findings
 
 
 class Privacy(unittest.TestCase):
@@ -34,7 +34,12 @@ class Privacy(unittest.TestCase):
 
     def test_public_information(self):
         self.assertFalse(findings("XT1926-8 evert PVT1 retbr SDM630 7.3.6-evert-probe"))
-        self.assertFalse(findings("SHA-256 " + "a" * 64))
+        for value in PUBLIC_DIGESTS:
+            self.assertFalse(findings(value))
+
+    def test_unknown_digests(self):
+        for size in (32, 40, 64, 96, 128):
+            self.assertIn("unreviewed digest or identifier", findings("a" * size))
 
 
 if __name__ == "__main__":

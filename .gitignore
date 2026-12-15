@@ -88,6 +88,13 @@ toolchains/
 *.7z
 *.zip
 *.deb
+*.exe
+*.dll
+*.msi
+*.inf
+*.sys
+*.cat
+platform-tools/
 *.iso
 Image
 Image.*

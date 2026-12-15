@@ -16,6 +16,6 @@ Please omit IMEI, serial numbers, MAC and IP addresses, usernames, hostnames, ho
 
 ## Checks for your own copy
 
-Run `python3 tests/check.py` and review the staged changes before committing. From a Git checkout, `python3 tests/privacy.py --staged` scans staged files and `python3 tests/privacy.py --history HEAD` checks reachable history. The scanner reports the type of finding and an object ID prefix. It never prints the matched text. It can miss data, so review the files and your Git author settings yourself.
+Run `python3 tests/check.py` and review the staged changes before committing. From a Git checkout, `python3 tests/privacy.py --staged` scans staged files and `python3 tests/privacy.py --history HEAD` checks reachable history. The scanner reports categories only. It never prints the matched text, private file names or object IDs. It can miss data, so review the files and your Git author settings yourself. Omit fingerprints of private images and logs even when their contents are absent. Only pinned public sources and the tracked package inventory have approved digests.
 
 For board and display changes, follow the [cross-build check](docs/build.md). Distinguish compilation, emulation and hardware tests. Keep upstream source attribution and SPDX identifiers intact and share only material you have the right to publish.
