@@ -73,6 +73,33 @@ class Snapshot(unittest.TestCase):
         self.assertIn("WEBKIT_DISABLE_DMABUF_RENDERER=1", launcher)
         self.assertIn('exec /usr/bin/epiphany "$@"', launcher)
 
+    def test_headphone_route(self):
+        audio = MOBILE / "audio"
+        ucm = audio / "ucm2/conf.d/Moto_G6_Plus_He"
+        self.assertIn('File "HiFi.conf"', read(ucm / "Moto G6 Plus Headset.conf"))
+        hifi = read(ucm / "HiFi.conf")
+        self.assertIn('SectionDevice."Headphones"', hifi)
+        self.assertIn('PlaybackPCM "hw:${CardId},0"', hifi)
+        self.assertIn('PlaybackRate 48000', hifi)
+        self.assertIn('PlaybackChannels 2', hifi)
+        self.assertNotIn("CapturePCM", hifi)
+        rule = read(audio / "99-evert-headphones-rw-probe.conf")
+        self.assertIn('node.name = "alsa_output.platform-sound.HiFi__Headphones__sink"', rule)
+        self.assertIn('api.alsa.disable-mmap = true', rule)
+
+    def test_peripheral_build(self):
+        script = read(KERNEL / "check-peripheral-build.sh")
+        options = read(KERNEL / "peripheral-compile.config").splitlines()
+        for opt in ("BT_HCIUART_QCA", "VIDEO_QCOM_CAMSS", "VIDEO_OV5675",
+                    "QCOM_SNS_REG", "IIO_QCOM_SMGR", "SND_SOC_CS35L35"):
+            self.assertIn(f"CONFIG_{opt}=y", options)
+        objects = script.split("\nobjects=(\n", 1)[1].split("\n)", 1)[0].split()
+        self.assertEqual(len(set(objects)), 15)
+        self.assertTrue(all(item.endswith(".o") for item in objects))
+        self.assertIn("drivers/slimbus/qcom-ngd-ctrl.o", objects)
+        self.assertIn("drivers/media/platform/qcom/camss/camss.o", objects)
+        self.assertIn("drivers/bluetooth/hci_qca.o", objects)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

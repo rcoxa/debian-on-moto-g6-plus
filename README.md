@@ -56,10 +56,13 @@ Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 
 | Time | Two boots corrected a months-old date over Wi-Fi using `systemd-timesyncd` alone | An internet connection and reachable NTP server are needed |
 | Desktop apps | Web, Text Editor, Files and Calculator opened windows. Web ran JavaScript and drew a test frame | Web uses an app-specific rendering workaround. Most other apps await interactive testing |
 | Development | USB networking, SSH and the systemd watchdog worked with two CPU cores online | Other cores, power management and suspend need validation |
-| Audio | ALSA detected the headset card and playback/capture endpoints | PipeWire exposed only a dummy output. Speaker and microphone remain unverified |
-| Other hardware | Battery telemetry and read-only microSD detection worked | Camera, Bluetooth, sensors, GPS and cellular service remain incomplete |
+| Audio | Three silent PipeWire playbacks advanced the wired headphone PCM across two experimental kernels | Playback still fails on the standard mobile kernel. Audible output, speaker and microphone remain unverified |
+| Sensors | The DSP supplied accelerometer, gyroscope, magnetometer, proximity and light samples | Two ADSP failures, including a run without sampling. Registry testing suspended |
+| Bluetooth | The test kernel registered Qualcomm HCI UART support and answered the management query | Zero controllers. Radio power, firmware and pairing remain unverified |
+| Camera | The test kernel enumerated 19 CAMSS entities and six video outputs | Zero connected image sensors. No capture |
+| Other hardware | Battery telemetry and read-only microSD detection worked | GPS and cellular service remain incomplete |
 
-See the [hardware test report](docs/validation.md) for the full results, including failed checks and fixes.
+See the [hardware test report](docs/validation.md) for the baseline runs and [peripheral experiments](docs/peripherals.md) for separate kernel and driver tests.
 
 ## Try the code without a phone
 
@@ -73,8 +76,8 @@ The [build guide](docs/build.md) covers the tested Debian 13 x86-64 host and Win
 
 | Directory | Contents |
 | --- | --- |
-| [kernel](kernel/) | Board description, display and LCD bias drivers, device tree fragments and a compile check |
-| [mobile](mobile/) | Debian package selection, exact package inventory and a GNOME Web launcher |
+| [kernel](kernel/) | Board description, display and LCD bias drivers, device tree fragments, SLIMbus experiment and host compile checks |
+| [mobile](mobile/) | Debian package selection, exact package inventory, GNOME Web launcher and experimental headphone profiles |
 | [docs](docs/) | [Boot architecture](docs/architecture.md), [build instructions](docs/build.md) and [validation results](docs/validation.md) |
 | [tests](tests/) | Offline consistency checks |
 

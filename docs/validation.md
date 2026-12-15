@@ -4,6 +4,8 @@ One Motorola Moto G6 Plus XT1926-8, Brazilian retail, PVT1. Linux `7.3.6-evert-p
 
 ## Measured results
 
+This table covers the three baseline sessions only. The later [audio, sensor, Bluetooth and camera experiments](peripherals.md) include a failed session and a different diagnostic kernel. They are excluded from the baseline counts.
+
 | Observation | Run 1 | Run 2 | Run 3 |
 | --- | ---: | ---: | ---: |
 | Observation window after setup | 360 s | 255 s | 155 s |

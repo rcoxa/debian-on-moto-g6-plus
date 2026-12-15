@@ -102,3 +102,26 @@ The Git path checks the commit and working tree and builds a separate export. Th
 The selected device tree fragments and C drivers compile together against the pinned community source. The fragments cover LCD bias, display, touch, GPU, Wi-Fi and microSD. The base board file was originally written for early headless work. This check does not build the entire kernel, initialize radios, package a boot image or reproduce the [full hardware run](validation.md). No output from this check should be flashed.
 
 The [mobile package list](../mobile/apps.txt) contains direct APT requests on top of an existing Debian arm64 Phosh base. The [inventory](../mobile/packages-2026-12-15.tsv) includes dependencies and versions from the test. It is a record of a particular installation. Repositories change and a fresh APT transaction can resolve different versions.
+
+## 6. Optional peripheral build
+
+On Debian, run this independent check from the repository root with the verified archive from step 4. It needs a fresh temporary source copy and several GiB of free space. The first three targets are tested separately by `build.sh`.
+
+```sh
+bash kernel/check-peripheral-build.sh "$archive"
+```
+
+The [peripheral script](../kernel/check-peripheral-build.sh) applies the SLIMbus experiment to an isolated copy, checks the [configuration](../kernel/peripheral-compile.config) and verifies 15 AArch64 objects. The final line is `ARM64 object validation passed.` It does not link or package a kernel. See [what the phone actually ran](peripherals.md) before interpreting this check. Do not use this fragment as a phone configuration.
+
+## 7. Build the optional interface probe
+
+The [read-only probe](../kernel/evert-read-graph.c) checks whether the kernel answers a Bluetooth management request for the controller count and whether the Qualcomm media graph can be enumerated. It prints counts, never controller addresses or camera frames. To cross-compile it on Debian with the ARM64 C library development files installed, run the following from the repository root.
+
+```sh
+work=$(mktemp -d)
+aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+  kernel/evert-read-graph.c -o "$work/evert-read-graph"
+aarch64-linux-gnu-readelf -h "$work/evert-read-graph" | grep AArch64
+```
+
+This step ends at compilation. The resulting program requires an ARM64 Linux session with permission to open the HCI control socket and read the media graph. A successful query with zero controllers or sensors only confirms that the kernel interface responded.

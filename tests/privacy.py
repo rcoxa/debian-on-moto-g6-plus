@@ -20,7 +20,7 @@ PUBLIC_DIGESTS = {
     "b7f3dffed22bff1a801d38901c61bc8943d6e5a6564ff299a7df97ef839fed6e",
     "cde45cac486080839d7e7e0aeb5b71e7f4904f1d640b3d60808a222c945a959d",
 }
-DIGEST = re.compile(r"(?i)(?<![a-f0-9])[a-f0-9]{24,}(?![a-f0-9])")
+DIGEST = re.compile(r"(?i)(?<![a-f0-9])[a-f0-9]{12,}(?![a-f0-9])")
 RULES = {
     "device identifier": r"(?<![\w])(?:\d{14,16}|\d{18,22})(?![\w])",
     "hardware address": r"(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])"
@@ -39,7 +39,7 @@ RULES = {
 SENSITIVE_PATH = re.compile(
     r"(?i)(^|/)(?:\.env(?:\..*)?|private|\.ssh|credentials?|secrets?|dump(?:-root)?|"
     r"backups?|userdata|firmware|persist|logs?|out|known_hosts|authorized_keys|id_ed25519|id_rsa)(?:/|$)"
-    r"|\.(?:pem|key|pub|p12|pfx|ppk|log|img|bin|zip|ovpn|nmconnection|squashfs|cpio|ext4|dtb|tar|gz)$"
+    r"|\.(?:private|pem|key|pub|p12|pfx|ppk|log|img|bin|zip|ovpn|nmconnection|squashfs|cpio|ext4|dtb|tar|gz)$"
 )
 EMAIL = re.compile(r"(?i)(?<![\w.+-])[\w.+-]+@[\w.-]+(?:\.[a-z]{2,}|localhost)\b")
 PUBLIC_CONTACTS = {"dri-devel@lists.freedesktop.org", "evert@localhost"}

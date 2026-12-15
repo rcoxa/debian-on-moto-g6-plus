@@ -29,7 +29,8 @@ class Privacy(unittest.TestCase):
 
     def test_paths(self):
         for name in [".env", ".env.local", "private/file", "key.pem",
-                     "dump-root/file", "backup/private.txt", "test.img", "test.nmconnection"]:
+                     "dump-root/file", "backup/private.txt", "test.img", "test.nmconnection",
+                     "checksums.private"]:
             self.assertIsNotNone(SENSITIVE_PATH.search(name))
 
     def test_public_information(self):
@@ -38,7 +39,7 @@ class Privacy(unittest.TestCase):
             self.assertFalse(findings(value))
 
     def test_unknown_digests(self):
-        for size in (32, 40, 64, 96, 128):
+        for size in (12, 16, 24, 32, 40, 64, 96, 128):
             self.assertIn("unreviewed digest or identifier", findings("a" * size))
 
 

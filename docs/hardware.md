@@ -17,6 +17,8 @@ The evidence comes from the running Android system, its selected device tree, bo
 | Screen | Tianma 5.93-inch LCD, Himax HX8399 controller family, MIPI DSI video mode, 1080 × 2160 at 60 Hz | Selected panel `mipi_mot_vid_tianma_1080p_593` and [panel driver](../kernel/panel-motorola-evert-tianma.c). Other panels require their own initialization. |
 | Touch | Goodix GT917D, GT9xx family, I²C, ten slots | Input device and runtime controller report. The factory tree also describes a FocalTech alternative. That option was inactive on this unit. |
 | Power and display voltage | Qualcomm PM660 and PM660L, QPNP SMB2 charger and Gen3 fuel gauge | Device tree and telemetry. [PM660L LCD bias driver](../kernel/evert-pm660l-lcdb.c). Charging limits and thermal policy need further validation. |
+| Battery profile | JT40, ATL, 3,200 mAh | The installed OS selected the JT40-ATL battery profile. A software profile cannot authenticate the installed cell or measure its present capacity. |
+| Camera modules | Samsung S5K2L7SA, [OmniVision OV5675](https://www.ovt.com/products/ov5675/), Samsung S5K4H7 | Three registered sensor subdevices in the installed vendor kernel, each with a successful probe. No image was collected. Native Debian camera capture remains unavailable. |
 | Audio | Cirrus Logic CS47L35 Madera codec over SPI, CS35L35 speaker amplifier | Selected tree and Android interrupts. The lab uses Qualcomm DSP and SLIMbus audio paths. Codec presence alone does not demonstrate sound. |
 | Motion | Bosch BMI160 accelerometer and gyroscope | Android sensor HAL. Qualcomm sensor services mediate access. |
 | Compass | AKM AK09918 magnetometer | Android sensor HAL. |
@@ -29,6 +31,6 @@ The evidence comes from the running Android system, its selected device tree, bo
 
 ## Family information and missing part numbers
 
-The [LineageOS Evert device record](https://github.com/LineageOS/lineage_wiki/blob/main/_data/devices/evert.yml) covers several regional variants. It lists a 3,200 mAh battery, 12 MP rear camera, 5 MP depth camera and 8 MP front camera. These are family ratings. The factory tree includes more than one battery supplier profile. Neither the installed battery supplier nor all camera module and lens part numbers have been verified. The Android camera configuration mentions Samsung S5K2L7, which remains a candidate until the active sensor is identified. Cellular, GNSS, haptics and other modules lack verified part numbers here.
+The [LineageOS Evert device record](https://github.com/LineageOS/lineage_wiki/blob/main/_data/devices/evert.yml) covers several regional variants. It lists a 3,200 mAh battery, 12 MP rear camera, 5 MP depth camera and 8 MP front camera. These are family ratings. The device tree includes more than one battery supplier profile. The camera sensor names above come from the selected drivers on this phone. Lens and actuator part numbers, cellular components, GNSS and haptics remain unverified.
 
 Component product names, shared IDs and board revisions help identify compatibility. Individual serials, storage CIDs, IMEIs, radio addresses, unlock strings, biometric data, calibration and private file fingerprints are excluded. No teardown or public dump is needed. See the [private checks](prerequisites.md) and [reporting guidelines](../CONTRIBUTING.md).
