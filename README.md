@@ -75,4 +75,6 @@ Contributions and careful hardware reports are welcome. Start with [CONTRIBUTING
 
 ## Credits and licensing
 
+Original project files are licensed under [GPL-2.0-only](LICENSE). Existing per-file licenses are preserved.
+
 This independent community project builds on [Debian](https://www.debian.org/), [Phosh](https://phosh.mobi/), [Linux for SDM660 devices](https://github.com/sdm660-mainline/linux), [U-Boot for SDM660 devices](https://github.com/sdm660-mainline/u-boot) and [Motorola kernel sources maintained by LineageOS](https://github.com/LineageOS/android_kernel_motorola_msm8998). See [licensing and provenance](LICENSING.md) for file-specific terms.

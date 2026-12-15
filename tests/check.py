@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """Run offline checks of the public Evert snapshot with the standard library."""
 
 import hashlib

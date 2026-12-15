@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
 # Host-only smoke test. Build a DTB and two ARM64 objects in a temporary copy.
 set -euo pipefail
 export LC_ALL=C
