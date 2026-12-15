@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Host-only build. Compile a review copy with the optional audio teardown patch.
+# Host-only build. Apply the audio and sensor changes to a disposable tree.
 set -euo pipefail
 umask 077
 export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LC_ALL=C
@@ -13,13 +13,20 @@ expected=$(sed -n 's/^archive_sha=//p' "$here/check-build.sh")
 work=$(mktemp -d "${TMPDIR:-/tmp}/evert-drivers.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
-cp -- "$here/import-evert-slim-ngd-teardown.py" "$here/peripheral-compile.config" .
+cp -- "$here/import-evert-slim-ngd-teardown.py" "$here/import-evert-sns-layout.py" "$here/peripheral-compile.config" .
+cp -- "$here/import-evert-smgr-accel.py" .
 export KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=evert
 mkdir source objects
 tar --strip-components=1 --no-same-owner -xzf "$archive" -C source
 printf '%s\n' 0118400a8373373d698f86f4a123f190d423a7ca >source/.evert-commit
 python3 -B import-evert-slim-ngd-teardown.py source --manager-remove --check > audio-patch.log
 python3 -B import-evert-slim-ngd-teardown.py source --manager-remove >> audio-patch.log
+registry=source/drivers/soc/qcom/qcom_sns_reg.c
+python3 -B import-evert-sns-layout.py "$registry" --output review-registry.c
+cp -- review-registry.c "$registry"
+python3 -B import-evert-smgr-accel.py source review-iio
+cp -- review-iio/qcom_smgr.c source/drivers/iio/common/qcom_smgr/
+cp -- review-iio/qcom_smgr_accel.c source/drivers/iio/accel/
 src=$PWD/source
 out=$PWD/objects
 build=(make -s -C "$src" O="$out" -j4)
@@ -50,6 +57,7 @@ objects=(
 )
 cd "$out"
 grep -aFq 'evert-ngd: remove commit' drivers/slimbus/qcom-ngd-ctrl.o
+grep -aFq 'evert-sns-v1 id=' drivers/soc/qcom/qcom_sns_reg.o
 for object in "${objects[@]}"; do
     "${CROSS_COMPILE}readelf" -h "$object" | grep -Eq 'Machine: +AArch64'
     echo "AArch64 $object"

@@ -105,13 +105,15 @@ The [mobile package list](../mobile/apps.txt) contains direct APT requests on to
 
 ## 6. Optional peripheral build
 
+The test includes the [buffered accelerometer changes](../kernel/import-evert-smgr-accel.py). The gyroscope Makefile in the pinned source uses the accelerometer option. An object build alone cannot verify which sensors work on the handset.
+
 On Debian, run this independent check from the repository root with the verified archive from step 4. It needs a fresh temporary source copy and several GiB of free space. The first three targets are tested separately by `build.sh`.
 
 ```sh
 bash kernel/check-peripheral-build.sh "$archive"
 ```
 
-The [peripheral script](../kernel/check-peripheral-build.sh) applies the SLIMbus experiment to an isolated copy, checks the [configuration](../kernel/peripheral-compile.config) and verifies 15 AArch64 objects. The final line is `ARM64 object validation passed.` It does not link or package a kernel. See [what the phone actually ran](peripherals.md) before interpreting this check. Do not use this fragment as a phone configuration.
+The [peripheral script](../kernel/check-peripheral-build.sh) applies the SLIMbus and sensor registry changes to a disposable copy, checks the [configuration](../kernel/peripheral-compile.config) and verifies 15 AArch64 objects. The [sensor checker](../kernel/import-evert-sns-layout.py) also uses the host C compiler for synthetic bounds and device selection tests. It requires an executable temporary directory. No calibration or phone is needed. The final line is `ARM64 object validation passed.` This check does not link or package a kernel. See [what the phone actually ran](peripherals.md) before interpreting this check. Do not use this fragment as a phone configuration.
 
 ## 7. Build the optional interface probe
 

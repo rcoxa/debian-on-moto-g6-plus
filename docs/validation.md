@@ -30,7 +30,9 @@ The first run used the host to set the clock before NTP took over. A detailed ti
 - A local browser test observed HTML loading, JavaScript, layout, visibility, focus and a frame callback. The system separately reached the Debian website with HTTP 200 and certificate verification. Long browsing sessions and on-screen typing across applications remain to be tested.
 - The Debian environment contained 946 installed packages. It included Evince, Loupe, Totem, Geary, Maps, Weather, Clocks, Sound Recorder, File Roller, System Monitor, Contacts, Calendar, Calls and Chatty. Most applications only passed presence checks.
 
-## Open hardware issues
+## Baseline hardware issues
+
+This table records the **original baseline**. The [integrated Mobile results](peripherals.md#integrated-debian-mobile) supersede its audio, Bluetooth and camera observations. See the [sensor tests](peripherals.md#sensors) before working on sensor support.
 
 | Area | Observed | Next useful test |
 | --- | --- | --- |

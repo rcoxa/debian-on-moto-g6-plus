@@ -5,6 +5,7 @@
 import hashlib
 from pathlib import Path
 import re
+import runpy
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +54,20 @@ class Snapshot(unittest.TestCase):
             self.assertIn(compatible, read(KERNEL / f"{prefix}-{part}-probe.dtsi"))
         self.assertIn("goodix,gt917d", read(KERNEL / f"{prefix}-touch-probe.dtsi"))
 
+    def test_peripheral_packages(self):
+        base = {line.split("\t")[0] for line in read(MOBILE / "packages-2026-12-15.tsv").splitlines()}
+        rows = read(MOBILE / "peripheral-packages.tsv").splitlines()
+        self.assertEqual(len(rows), 5)
+        extra = set()
+        for line in rows:
+            name, version, status = line.split("\t")
+            self.assertRegex(version, r"^[0-9][A-Za-z0-9.+~:-]*$")
+            self.assertEqual(status, "installed")
+            extra.add(name)
+        self.assertEqual(extra, {"bluez", "iio-sensor-proxy", "libdw1t64:arm64",
+                                 "libv4l2rds0t64:arm64", "v4l-utils"})
+        self.assertEqual(len(base | extra), 951)
+
     def test_kernel_revision(self):
         pinned = re.search(r"^rev=([0-9a-f]{40})$", read(KERNEL / "check-build.sh"), re.M)
         self.assertIsNotNone(pinned)
@@ -99,6 +114,23 @@ class Snapshot(unittest.TestCase):
         self.assertIn("drivers/slimbus/qcom-ngd-ctrl.o", objects)
         self.assertIn("drivers/media/platform/qcom/camss/camss.o", objects)
         self.assertIn("drivers/bluetooth/hci_qca.o", objects)
+        for script_name in ("import-evert-sns-layout.py", "import-evert-smgr-accel.py"):
+            self.assertIn(script_name, script)
+            self.assertTrue((KERNEL / script_name).is_file())
+
+    def test_sensor_bounds(self):
+        layout = runpy.run_path(str(KERNEL / "import-evert-sns-layout.py"))
+        groups = layout["SPECIAL"]
+        self.assertEqual(len(groups), 9)
+        self.assertEqual({k: groups[k][1] for k in layout["MISSING"]},
+                         {10000: 24, 10002: 2, 10003: 8, 10004: 30, 10007: 34})
+        self.assertEqual(sum(groups[10007]), layout["SIZE"])
+        end = 0
+        for offset, size in sorted(groups.values()):
+            self.assertLessEqual(end, offset)
+            self.assertTrue(0 < size <= 256)
+            end = offset + size
+            self.assertLessEqual(end, layout["SIZE"])
 
 
 if __name__ == "__main__":

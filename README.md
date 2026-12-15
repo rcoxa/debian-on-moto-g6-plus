@@ -50,19 +50,19 @@ Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 
 
 | Area | Evidence | Current limit |
 | --- | --- | --- |
-| Native boot | Three temporary boots into Debian arm64, all followed by a controlled return | A Linux USB host still supplies the boot selection and application layer |
+| Native boot | Three baseline boots and the later integrated Mobile sessions returned to the installed system | A Linux USB host still supplies the boot image and application layer |
 | Display and input | Physical DSI output, hardware-accelerated Phosh on FD508, touch used to select a Wi-Fi network | Other display and touch variants need testing |
 | Networking | Wi-Fi reconnected in 4, 4 and 6 seconds after loading the profile. DHCP, DNS and HTTPS worked | Reuses one existing WPA-PSK profile on the phone. New profiles disappear on reboot |
 | Time | Two boots corrected a months-old date over Wi-Fi using `systemd-timesyncd` alone | An internet connection and reachable NTP server are needed |
 | Desktop apps | Web, Text Editor, Files and Calculator opened windows. Web ran JavaScript and drew a test frame | Web uses an app-specific rendering workaround. Most other apps await interactive testing |
 | Development | USB networking, SSH and the systemd watchdog worked with two CPU cores online | Other cores, power management and suspend need validation |
-| Audio | Three silent PipeWire playbacks advanced the wired headphone PCM across two experimental kernels | Playback still fails on the standard mobile kernel. Audible output, speaker and microphone remain unverified |
-| Sensors | The DSP supplied accelerometer, gyroscope, magnetometer, proximity and light samples | Two ADSP failures, including a run without sampling. Registry testing suspended |
-| Bluetooth | The test kernel registered Qualcomm HCI UART support and answered the management query | Zero controllers. Radio power, firmware and pairing remain unverified |
-| Camera | The test kernel enumerated 19 CAMSS entities and six video outputs | Zero connected image sensors. No capture |
+| Audio | The updated Mobile build played two silent stereo streams through the wired headphone PCM with Wi-Fi, NTP and Phosh running | Audible output, headset detection, speaker and microphone remain unverified |
+| Sensors | Five types delivered samples through Qualcomm SMGR. The Debian sensor proxy detected the IIO accelerometer and 12 buffered scans passed validation | Two earlier tests crashed the ADSP. Screen rotation and sustained operation remain unverified |
+| Bluetooth | BlueZ and its D-Bus interface ran. The kernel answered an HCI management query | Zero controllers. Physical UART disabled. Firmware loading and pairing remain unverified |
+| Camera | CAMSS enumerated 19 entities. Six video nodes answered V4L2 capability and format queries | Zero connected image sensors. No capture |
 | Other hardware | Battery telemetry and read-only microSD detection worked | GPS and cellular service remain incomplete |
 
-See the [hardware test report](docs/validation.md) for the baseline runs and [peripheral experiments](docs/peripherals.md) for separate kernel and driver tests.
+See the [hardware test report](docs/validation.md) for the baseline runs and the [peripheral report](docs/peripherals.md) for the integrated Mobile test and earlier driver experiments.
 
 ## Try the code without a phone
 
@@ -76,7 +76,7 @@ The [build guide](docs/build.md) covers the tested Debian 13 x86-64 host and Win
 
 | Directory | Contents |
 | --- | --- |
-| [kernel](kernel/) | Board description, display and LCD bias drivers, device tree fragments, SLIMbus experiment and host compile checks |
+| [kernel](kernel/) | Board description, display and LCD bias drivers, device tree fragments, SLIMbus and sensor changes, host compile checks |
 | [mobile](mobile/) | Debian package selection, exact package inventory, GNOME Web launcher and experimental headphone profiles |
 | [docs](docs/) | [Boot architecture](docs/architecture.md), [build instructions](docs/build.md) and [validation results](docs/validation.md) |
 | [tests](tests/) | Offline consistency checks |
