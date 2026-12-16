@@ -2,7 +2,7 @@
 
 The phone runs Debian arm64 directly on the Snapdragon 630. The native session uses Linux drivers, systemd, NetworkManager, Phoc and Phosh. A separate Droidian installation provides the current recovery path and a saved Wi-Fi profile. Its Android compatibility services are outside the native Debian runtime.
 
-## Temporary path
+## Temporary path with a separate application layer
 
 1. A Linux host checks the target and the size and SHA-256 of the reviewed selector. The test unit already has an unlocked Motorola bootloader and a prepared internal layout.
 2. A temporary U-Boot selector starts the device-specific kernel and initramfs. The lab uses a [community U-Boot tree](https://github.com/sdm660-mainline/u-boot/commit/608a227567373f0274617e8829398fb0c1f1c1a5) with local changes.
@@ -12,11 +12,17 @@ The phone runs Debian arm64 directly on the Snapdragon 630. The native session u
 6. Once online, `systemd-timesyncd` sets the system clock. The test checks DNS, TLS, the watchdog, the RTC alarm and the monotonic return timer.
 7. A controlled reboot discards the overlay and returns the test unit to its installed system. The host compares the boot partition hashes before and after.
 
+## Full root over USB
+
+The [later test](server.md#full-debian-root) uses a different path. The Linux host sends a temporary boot image. Early userspace starts USB networking, checks storage protection and accepts one compressed root over authenticated SSH. The receiver checks the length and digest before mounting the SquashFS in RAM with a temporary writable overlay. Applications are already present. The host can stop serving files after the transfer.
+
+The handset still needs a host for the next boot and a working installed system for recovery and charging. The lab also depends on board-specific files and a local record used to unlock the encrypted network profile. Changes in the overlay disappear at reboot.
+
 ## Reproducibility boundary
 
 The [host build](build.md) covers selected kernel components. The lab also uses a custom selector, additional kernel changes, a tailored initramfs, private authentication material, GPU and radio firmware, device-specific calibration and a particular storage layout. These inputs are absent from this snapshot. A stock handset cannot follow the temporary boot path by cloning this repository alone.
 
-A complete Debian filesystem candidate has passed an offline ARM64 check. The physical tests used the older verified base plus a separate application layer. A future self-contained release needs compatible early userspace, independent storage for user data and Wi-Fi profiles, a recovery procedure and verified firmware sourcing.
+A self-contained release still needs persistent storage for user data and Wi-Fi settings, a tested recovery procedure and verified firmware sourcing.
 
 ## Rendering
 

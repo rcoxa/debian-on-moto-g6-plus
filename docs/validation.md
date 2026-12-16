@@ -46,7 +46,7 @@ This table records the **original baseline**. The [integrated Mobile results](pe
 
 ## Public build record
 
-The application bundle was replayed on a fresh base before hardware testing. The separate full SquashFS was checked offline against the same package inventory. Private artifacts and their digests are omitted.
+The application bundle was replayed on a fresh base before hardware testing. The full SquashFS later passed both an offline inventory check and a [separate physical test](server.md#full-debian-root). The newer runs are outside the baseline counts above. Private artifacts and their digests are omitted.
 
 | Public file | Bytes | SHA-256 |
 | --- | ---: | --- |

@@ -6,7 +6,7 @@ We tested one XT1926-8 on 16 December 2026. The phone ran Debian in RAM with Pho
 
 Earlier server runs loaded a Wi-Fi profile by mounting the installed system image read-only. Two subsequent RAM boots connected using an encrypted native profile without mounting the Droidian image. The phone opened the profile in temporary memory and accepted a wireless SSH login before loading the extra desktop applications. A separate native record and the base filesystem still live on internal storage. Network changes disappear on reboot.
 
-A Linux host still sends the temporary boot image and later supplies the extra desktop applications. The private image contains device-specific authentication material. The public repository omits this image, the profile importer, network credentials and host configuration.
+A Linux host still sends the temporary boot image. The earlier tests loaded applications separately. The [full root](#full-debian-root) includes them in a single transfer. The private boot image contains device-specific authentication material. The public repository omits this image, the profile importer, network credentials and host configuration.
 
 ## Stability and recovery
 
@@ -55,7 +55,17 @@ The next boot added the battery observer. All 32 scheduled checks succeeded on t
 
 ### Full Debian root
 
-The phone still booted a small read-only base. A separate full root contains 951 installed packages. Under ARM64 emulation on the build host, the package versions matched the inventory and the dynamic loader resolved the dependencies of eleven programs. The browser, editor and network tools responded to version queries. We prepared an offline initramfs change for the preinstalled network, audio and time services. This full root has yet to boot on the phone. The installed system remains necessary for the tested recovery procedure.
+All three temporary boots reached Phosh on the phone. The first run stopped because the return deadline moved during startup. The second used a deadline relative to boot. The observer rejected the exact-minute representation of that deadline. A corrected observer accepted the same image on the third run and measured zero drift across clock synchronization.
+
+On the last boot, transfer and verification over USB took about 103 seconds. The package inventory matched all 951 entries. GNOME Web, Text Editor and the NetworkManager client answered version queries from the full root. Their interactive behavior on this build still needs testing. The phone accepted two Wi-Fi SSH logins and verified an HTTPS certificate after network time synchronization.
+
+All 16 health checks passed over 228 seconds. The same compositor stayed active, both disks remained read-only and write and discard counters stayed at zero. The highest sampled sensor reading was 42.1 °C. The battery stayed between 31.0 and 31.3 °C at a reported full charge. The system returned by software with both boot partitions unchanged. This short run cannot establish sustained uptime or charging below full capacity.
+
+### What the original drivers tell us
+
+The installed Droidian system and the LineageOS 20 source share the relevant Motorola kernel code. We compared the fuel gauge, charger, clock and CPU frequency drivers and replayed selected decision logic on a host and under ARM64 emulation. The two sets of frequencies reproduced the installed system's nine and seven options. The installed governor also uses device-specific load targets. The native kernel still exposed zero CPU frequency policies.
+
+An offline ARM64 build of the older kernel linked the original drivers with SquashFS support. The original watchdog and CPU quota interfaces differ from those used by the native Debian services. Charger decisions also depend on the battery profile, thermal limits and several independent inputs. The tests exercised the decision logic only. We have no validated charger or frequency control on the native build. Keep the installed recovery system.
 
 ## Read the current state
 

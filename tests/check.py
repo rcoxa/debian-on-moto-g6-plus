@@ -23,6 +23,31 @@ def read(path):
 
 class Snapshot(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "POSIX shell required")
+    def test_health_report_recognizes_only_verified_ram_layouts(self):
+        src = read(MOBILE / "check-ram-health.sh")
+        check = src[src.index("ram_layout() {"):src.index("if ! tr ")] + 'ram_layout "$1"\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "ready"
+
+            def accepts(lines):
+                marker.write_text("\n".join(lines) + "\n", encoding="ascii")
+                return not subprocess.run(
+                    ["sh", "-eu", "-c", check, "test", str(marker)],
+                    capture_output=True, timeout=5, check=False,
+                ).returncode
+
+            internal = "transport=userdata-ram-squashfs-read-only"
+            usb = "transport=usb-ram-squashfs-read-only"
+            ram = "overlay=tmpfs"
+            for transport in (internal, usb):
+                self.assertTrue(accepts([transport, ram]))
+                self.assertTrue(accepts([ram, "mode=test", transport]))
+            for invalid in ([], [ram], [usb], [internal, usb, ram], [usb, usb, ram],
+                            [usb, ram, ram], [usb, ram, "overlay=disk"], [usb, "overlay=disk"],
+                            ["transport=usb", ram], [usb + "-extra", ram]):
+                self.assertFalse(accepts(invalid), invalid)
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "POSIX shell required")
     def test_usb_and_battery_report_separate_states(self):
         src = read(MOBILE / "check-ram-health.sh")
         snippet = src[src.index("number() {"):src.index("number backlight_raw")]

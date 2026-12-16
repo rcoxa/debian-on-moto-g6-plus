@@ -46,13 +46,13 @@ These properties cannot identify a replacement panel. Stop if the screen or touc
 
 ## What works on the phone?
 
-The [16 December server report](docs/server.md) covers Wi-Fi recovery, battery charging tests, thermal monitoring and CPU measurements on one handset.
+On **16 December 2026** the [full Debian root](docs/server.md#full-debian-root) booted on one phone over USB. Phosh, Wi-Fi, SSH and time synchronization worked with 951 packages in the root filesystem. Battery charging and CPU frequency control remain open issues on the native kernel.
 
 Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 and Phoc 0.46.0. The project uses a [community Linux tree](https://github.com/sdm660-mainline/linux/commit/0118400a8373373d698f86f4a123f190d423a7ca) with additional device patches.
 
 | Area | Evidence | Current limit |
 | --- | --- | --- |
-| Native boot | Three baseline boots and the later integrated Mobile sessions returned to the installed system | A Linux USB host still supplies the boot image and application layer |
+| Native boot | The full root reached the physical display and returned to the installed system by software | A Linux USB host still supplies the temporary boot and root filesystem |
 | Display and input | Physical DSI output, hardware-accelerated Phosh on FD508, touch used to select a Wi-Fi network | Other display and touch variants need testing |
 | Networking | In two [power tests](docs/server.md), Wi-Fi and SSH started without opening the installed system image | The profile must be provisioned separately. One run briefly lost the wireless carrier |
 | Time | The server synchronized time over Wi-Fi before loading additional applications. HTTPS certificate checks passed | Requires a working network and reachable NTP servers |

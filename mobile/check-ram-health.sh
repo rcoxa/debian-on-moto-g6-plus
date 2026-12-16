@@ -3,9 +3,16 @@
 # Passive measurements for the temporary Evert RAM boot. Never print identifiers.
 set -eu
 export LC_ALL=C
+ram_layout() {
+    awk '
+        /^transport=/ { t++; ok = ($0 == "transport=userdata-ram-squashfs-read-only" ||
+                                  $0 == "transport=usb-ram-squashfs-read-only") }
+        /^overlay=/ { o++; ram = ($0 == "overlay=tmpfs") }
+        END { exit !(t == 1 && o == 1 && ok && ram) }
+    ' "$1"
+}
 if ! tr '\000' '\n' < /proc/device-tree/compatible | grep -Fxq motorola,evert ||
-   ! grep -Fxq 'transport=userdata-ram-squashfs-read-only' /run/evert-native-netroot/ready ||
-   ! grep -Fxq 'overlay=tmpfs' /run/evert-native-netroot/ready ||
+   ! ram_layout /run/evert-native-netroot/ready ||
    [ "$(findmnt -nro FSTYPE -M /)" != overlay ]; then
     echo 'Expected the temporary Evert RAM system.' >&2
     exit 2
