@@ -46,21 +46,24 @@ These properties cannot identify a replacement panel. Stop if the screen or touc
 
 ## What works on the phone?
 
+The [16 December server report](docs/server.md) adds three temporary boots to the baseline below.
+
 Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 and Phoc 0.46.0. The project uses a [community Linux tree](https://github.com/sdm660-mainline/linux/commit/0118400a8373373d698f86f4a123f190d423a7ca) with additional device patches.
 
 | Area | Evidence | Current limit |
 | --- | --- | --- |
 | Native boot | Three baseline boots and the later integrated Mobile sessions returned to the installed system | A Linux USB host still supplies the boot image and application layer |
 | Display and input | Physical DSI output, hardware-accelerated Phosh on FD508, touch used to select a Wi-Fi network | Other display and touch variants need testing |
-| Networking | Wi-Fi reconnected in 4, 4 and 6 seconds after loading the profile. DHCP, DNS and HTTPS worked | Reuses one existing WPA-PSK profile on the phone. New profiles disappear on reboot |
-| Time | Two boots corrected a months-old date over Wi-Fi using `systemd-timesyncd` alone | An internet connection and reachable NTP server are needed |
+| Networking | Three [server boots](docs/server.md) restored Wi-Fi and authenticated wireless SSH before the application transfer. A controlled disconnect recovered automatically | Depends on a saved profile in the installed system. Changes disappear on reboot |
+| Time | All three server boots synchronized time over Wi-Fi before the application transfer. HTTPS certificate checks passed | An internet connection and reachable NTP server are needed |
 | Desktop apps | Web, Text Editor, Files and Calculator opened windows. Web ran JavaScript and drew a test frame | Web uses an app-specific rendering workaround. Most other apps await interactive testing |
-| Development | SSH over USB and Wi-Fi reached the same temporary boot. The systemd watchdog ran with two CPU cores online | Other cores, power management and suspend need validation |
-| Audio | After the [Slim2 fix](docs/peripherals.md#diagnosing-silent-playback), two silent streams powered both channels through the headphone path. All ten checked stages turned off again at idle | Audible output through the jack still needs a listening test. Jack detection, built-in speaker and microphone remain unverified |
+| Development | The final 20-minute observation passed all 104 health checks. One wireless SSH session lasted over 18 minutes | Long-term server operation and additional CPU cores need validation |
+| Audio | After the [Slim2 fix](docs/peripherals.md#diagnosing-silent-playback), both headphone paths powered up and returned to idle | Neither test tone was audible through the wired speaker. Jack routing, built-in speaker and microphone remain unverified in Debian |
 | Sensors | Five types delivered samples through Qualcomm SMGR. The desktop detected the accelerometer and a screen turn was visible once | Turning the phone was followed by display loss and unexpected restarts. Keep automatic rotation disabled |
 | Bluetooth | BlueZ and its D-Bus interface ran. The kernel answered an HCI management query | Zero controllers. Physical UART disabled. Firmware loading and pairing remain unverified |
 | Camera | CAMSS enumerated 19 entities. Six video nodes answered V4L2 capability and format queries | Zero connected image sensors. No capture |
-| Other hardware | Battery telemetry and read-only microSD detection worked | GPS and cellular service remain incomplete |
+| Power | The [RAM health report](mobile/check-ram-health.sh) observed twelve thermal zones and battery telemetry. Two cores accumulated idle time | Active charging, CPU frequency control and suspend with resume remain unverified |
+| Other hardware | Read-only microSD detection worked | GPS and cellular service remain incomplete |
 
 See the [hardware test report](docs/validation.md) for the baseline runs and the [peripheral report](docs/peripherals.md) for the integrated Mobile test and earlier driver experiments.
 

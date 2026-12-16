@@ -36,7 +36,9 @@ We booted the patched kernel in RAM with the same device tree, kernel configurat
 
 PipeWire selected the headphone sink at 40% with mute off. The session recorded six successful SLIMbus starts and six matching removals, with no observed audio driver errors. All 12 health checks passed. Both USB and Wi-Fi responded in 137 paired samples before the controlled reboot. The observed storage write and discard counts stayed at zero and the boot partition digests matched after the installed OS returned.
 
-**Audibility is still unverified.** The installed OS indicated an empty jack before the test. In native Debian the accessory detection device had no bound driver and ALSA exposed no jack control. An active DAPM path cannot establish physical output. The next check needs a powered speaker at low volume. Keep headphones away from your ears during initial tests.
+**Listening test on 16 December.** Neither of the two Debian test tones was audible through a powered speaker connected to the jack. The accessory detection device had no bound driver and ALSA exposed no jack control. An active DAPM path cannot establish physical output.
+
+In the installed comparison system, inserting and removing the plug paused media playback. The listener reported quieter audio with the plug inserted and clearer, louder audio after removal. The observed output remained on the internal speaker. This suggests a response to the plug but leaves the physical route unresolved.
 
 ### Earlier playback experiments
 

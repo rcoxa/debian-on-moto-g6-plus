@@ -3,9 +3,13 @@
 """Run offline checks of the public Evert snapshot with the standard library."""
 
 import hashlib
+import os
 from pathlib import Path
 import re
 import runpy
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +22,69 @@ def read(path):
 
 
 class Snapshot(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "POSIX shell required")
+    def test_storage_counter_failures(self):
+        src = read(MOBILE / "check-ram-health.sh")
+        fragment = src[src.index("n=0\nfor disk in "):]
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            body = fragment.replace("/sys/block/", '"$1"/')
+            self.assertNotIn("/sys/", body)
+
+            def snapshot():
+                return subprocess.run(
+                    ["sh", "-eu", "-c", body, "test", tmp], text=True,
+                    capture_output=True, timeout=5, check=False,
+                )
+
+            def make_disk(index):
+                path = base / ("mmcblk" + str(index))
+                path.mkdir()
+                (path / "ro").write_text("1\n")
+                (path / "stat").write_text("0 " * 17 + "\n")
+                return path
+
+            make_disk(0)
+            self.assertNotEqual(snapshot().returncode, 0)
+            other = make_disk(1)
+            result = snapshot()
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("storage_guard=passed", result.stdout)
+            for field in (5, 7, 12, 14):
+                fields = ["0"] * 17
+                fields[field - 1] = "1"
+                (other / "stat").write_text(" ".join(fields) + "\n")
+                self.assertNotEqual(snapshot().returncode, 0)
+            for invalid in ("", "0 0 0\n", "0 " * 17 + "\n" + "0 " * 17 + "\n"):
+                (other / "stat").write_text(invalid)
+                self.assertNotEqual(snapshot().returncode, 0)
+            (other / "stat").write_text("0 " * 17 + "\n")
+            (other / "ro").write_text("0\n")
+            self.assertNotEqual(snapshot().returncode, 0)
+            (other / "ro").write_text("1\n")
+            make_disk(2)
+            self.assertNotEqual(snapshot().returncode, 0)
+
+    def test_ram_report_is_passive_and_scoped(self):
+        src = read(MOBILE / "check-ram-health.sh")
+        self.assertIn("motorola,evert", src)
+        self.assertIn("overlay=tmpfs", src)
+        self.assertIn("storage_guard=failed", src)
+        self.assertIn("storage_guard=passed", src)
+        self.assertIn('"$n" -eq 2', src)
+        for key in ("battery_percent", "battery_decidegrees_c", "wifi_carrier",
+                    "ntp_sync", "frequency_policies", "peak_millidegrees_c"):
+            self.assertIn(key, src)
+        for line in src.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            self.assertNotRegex(line, r"\b(?:sudo|tee|rm|reboot|mount|nmcli|journalctl|dmesg|ssh|ip)\b")
+            self.assertNotRegex(line, r"(?:^|\s)>{1,2}\s*/")
+            if "systemctl " in line:
+                self.assertIn("systemctl is-active", line)
+            if "timedatectl " in line:
+                self.assertIn("timedatectl show -p NTPSynchronized --value", line)
+
     def test_package_inventory(self):
         data = (MOBILE / "packages-2026-12-15.tsv").read_bytes()
         digest = hashlib.sha256(data).hexdigest()
