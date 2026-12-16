@@ -46,7 +46,9 @@ These properties cannot identify a replacement panel. Stop if the screen or touc
 
 ## What works on the phone?
 
-On **16 December 2026** the [full Debian root](docs/server.md#full-debian-root) booted on one phone over USB. Phosh, Wi-Fi, SSH and time synchronization worked with 951 packages on Linux 7.3.6. A [separate test on a rebuilt Motorola kernel](docs/server.md#charging-with-the-desktop-running) showed charging from 92% to 94%, CPU scaling, Phosh framebuffer updates and authenticated USB SSH. A follow-up radio test caused a kernel panic. Both boot slots were unchanged after recovery. Keep a working recovery system.
+On **16 December 2026** the [full Debian root](docs/server.md#full-debian-root) booted on one phone over USB. Phosh, Wi-Fi, SSH and time synchronization worked with 951 packages on Linux 7.3.6. A [separate test on a rebuilt Motorola kernel](docs/server.md#charging-with-the-desktop-running) showed charging from 92% to 94%, CPU scaling, Phosh framebuffer updates and authenticated USB SSH. Two radio trials caused kernel panics. Keep a working recovery system.
+
+Two subsequent [desktop tests with the modem off](docs/server.md#desktop-and-usb-input-with-the-modem-off) each ran for just over six minutes. Both completed the planned return with unchanged boot slots. USB SSH worked throughout the observation windows. Wi-Fi remains unavailable in this configuration. A 500 mA input request still allowed higher sensor readings during startup. A 400 mA request kept all recorded samples below 500 mA in one full-battery trial. Permanent installation remains untested.
 
 Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 and Phoc 0.46.0. The project uses a [community Linux tree](https://github.com/sdm660-mainline/linux/commit/0118400a8373373d698f86f4a123f190d423a7ca) with additional device patches.
 

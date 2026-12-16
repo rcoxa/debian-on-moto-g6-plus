@@ -119,6 +119,33 @@ The USB supply reported a maximum of 500 mA while its input sensor peaked at 923
 
 The radio trials used the phone's own firmware and selected vendor programs in an isolated filesystem. The storage drivers were excluded. The modem service used disposable copies in RAM. A direct firmware path let the audio DSP and modem report readiness. The modem storage service returned an error while opening the factory configuration, followed by a modem crash and a kernel panic at 50.11 seconds. Restoring the vendor path and slot properties and verifying the compressed file in two processes still led to the same error and a panic at 50.42 seconds. Both boots returned to the installed system and both boot slots matched their pre-test digests. Wi-Fi remains unresolved on this kernel. The precise cause is under investigation. Keep the installed recovery path intact. The repository excludes device-specific data, radio binaries, credentials, raw logs and boot images.
 
+#### Desktop and USB input with the modem off
+
+On 16 December 2026 we repeated the Motorola kernel test twice on the same XT1926-8. The phone booted a temporary kernel with no storage drivers for its internal flash. A small init loaded a read-only Debian 13 ARM64 filesystem with a writable overlay in RAM. It launched selected services directly. A full systemd boot and persistent SSH access remain untested on this kernel.
+
+| Measurement | First run | Second run |
+| --- | ---: | ---: |
+| Requested USB input limit | 500 mA | 400 mA |
+| Time from first to last reading | 379.453 s | 379.503 s |
+| Input sensor peak before the request | 515.3 mA | 492.5 mA |
+| Input sensor peak after the request | 533.6 mA | 428.9 mA |
+| Settled limits after the request | 450–500 mA | 350–400 mA |
+| Readings above 500 mA before / after the request | 1 / 14 | 0 / 0 |
+| Battery / charger sensor peaks | 31.0 / 39.1 °C | 32.0 / 39.5 °C |
+| Nonuniform frames out of 1,848 panel updates | 1,826 | 1,824 |
+
+Each run produced 187 samples about two seconds apart. The monitor applied a lower USB input request through the Motorola driver after three valid health checks, around 7.8 seconds into the boot. The first two readings predate the request. The last reading above 500 mA in the first run occurred at 38.3 seconds. Instantaneous readings can differ from the driver's settled setting. Neither trace covers the first seconds of power-up or peaks between samples. No external meter was used. The gauge stayed at 100% and the charger reached Full in both runs. The earlier 92–94% gain was measured under different input conditions. Charging at a lower state of charge with these limits still needs testing.
+
+Each run passed eight independent key-based USB logins and a separate continuous session of about 220 seconds. That session checked the same boot and the same Phosh, Phoc and display bridge processes 45 times. GNOME Calculator and Text Editor both submitted Wayland buffers. The first Calculator launch emitted a file-open warning. On the second run the warning disappeared on reopening. Frame counters do not confirm that the screen looked correct or responded to touch. Both runs finished all 12 CPU policy phases and rebooted on schedule. The installed system came back with matching boot slot digests.
+
+The second run recorded all 187 ICNSS snapshots. The platform driver registered, but no WLAN firmware service arrived, no firmware-ready event fired and no wireless interface appeared. On the installed Droidian system the sole route to that firmware service used the modem transport. The registration and firmware-ready events both completed there. This locates the failure before Wi-Fi authentication. The result applies to this kernel and firmware combination. The separate Linux 7.3.6 Wi-Fi result still stands.
+
+#### Check an anonymous USB input recording
+
+Run `python3 mobile/check-usb-input.py < input.csv` offline. The exact header is `ms,request_ua,settled_ua,measured_ua`. Use elapsed milliseconds and microamps. Enter zero for a verified pre-request sample, then 400000 or 500000 for a fixed request. Use the USB input sensor for the final column. Battery current has a different meaning. Omit identifiers and any other fields.
+
+The checker requires at least one minute under one request, with gaps no longer than three seconds. It reports startup and later readings above 500 mA separately. Exit code 1 flags a measured or settled value over 500 mA or a settled limit above the request. Exit code 2 indicates invalid data. Exit code 0 applies only to the sampled interval. The checker never contacts a phone.
+
 #### Check an anonymous recording
 
 For a continuous charging interval, run `python3 mobile/check-charge-tail.py --interval < samples.csv` with the same fields below. Select at least one minute of consecutive samples. The checker rejects changes in charging state, a backwards counter, nonnegative current, gaps over three seconds and disagreement above four percent. A pass measures net charge gain over that interval only. Use the default mode for a trace that includes a transition to Full.

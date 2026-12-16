@@ -22,6 +22,28 @@ def read(path):
 
 
 class Snapshot(unittest.TestCase):
+    def test_usb_distinguishes_startup_settled_limits_and_sensor_peaks(self):
+        analyze = runpy.run_path(str(MOBILE / "check-usb-input.py"))["analyze"]
+        rows = [[0, 0, 500000, 500000]]
+        rows += [[i * 2000, 400000, 400000, 429000] for i in range(1, 32)]
+        summary = analyze(rows)
+        self.assertEqual(summary["peak_ua"], 500000)
+        self.assertEqual(summary["peak_after_request_ua"], 429000)
+        self.assertFalse(any(v for k, v in summary.items() if "above" in k))
+        for index, column, key in ((0, 3, "before_above_500ma"), (1, 3, "after_above_500ma"),
+                                   (0, 2, "settled_above_500ma"), (3, 2, "settled_above_request")):
+            test = [row[:] for row in rows]
+            test[index][column] += 100000
+            self.assertEqual(analyze(test)[key], 1)
+        for column, value in ((0, 0), (1, 0), (1, 500000), (2, 0), (3, -1)):
+            test = [row[:] for row in rows]
+            test[4][column] = value
+            with self.assertRaises(ValueError):
+                analyze(test)
+        for bad in ([], rows[:-1], rows[:3] + rows[4:], [[0, 0, 0]], [[0, 0, 1, 0], [1, 0, 1, 0]]):
+            with self.assertRaises(ValueError):
+                analyze(bad)
+
     def test_continuous_charge_requires_a_consistent_counter_and_current(self):
         check = runpy.run_path(str(MOBILE / "check-charge-tail.py"))["check_interval"]
         rows = [[i * 2000, 1, 1, -180000, 3000000 + 100 * i, 300, 1, 1]
