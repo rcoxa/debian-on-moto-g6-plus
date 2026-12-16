@@ -8,6 +8,8 @@ Existing file-specific terms and copyright notices take precedence. The device t
 - The Tianma driver credits the original panel timing and command data in `dsi-panel-mot-tianma-593-1080p-vid-common.dtsi`. The [Motorola kernel tree](https://github.com/LineageOS/android_kernel_motorola_msm8998) is a reference for downstream hardware support.
 - Debian packages are identified by name and version. The package binaries, firmware, calibration data and device-specific credentials are excluded.
 
+The optional [diagnostic calculations](kernel/evert-decisions.inc) adapt parts of the [interactive governor](https://github.com/LineageOS/android_kernel_motorola_msm8998/blob/lineage-20/drivers/cpufreq/cpufreq_interactive.c) and the [Motorola charging policy](https://github.com/LineageOS/android_kernel_motorola_msm8998/blob/lineage-20/drivers/power/supply/qcom/smb-lib.c). Both carry GPL version 2 notices. Changes dated 16 December 2026 replace live governor inputs with a bounded lookup and start the charging state machine from an independent snapshot. The diagnostic build omits all hardware votes and register writes from these routines.
+
 The project license covers the original work in this repository. Upstream software and device firmware remain subject to their own licenses.
 
 ## Host utilities

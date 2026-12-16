@@ -78,6 +78,30 @@ class Snapshot(unittest.TestCase):
             (usb / "online").write_text("0\n")
             self.assertEqual(collect()["usb_online"], "0")
             self.assertEqual(collect()["usb_present"], "1")
+            snapshot = battery / "evert_observation"
+            self.assertEqual(collect()["estimated_cpu_target_khz"], "unknown")
+            sample = ("v=1 passive=1 online=1 decic=305 soc=96 uv=4100000 ua=-5000 "
+                      "stage=7 faults=0 limited=0 command=0 enabled=0 hard=1 soft=15 "
+                      "wd=2 fcc_raw=80 fv_raw=121 icl_raw=20 step=1 busy=99 estimate_khz=2150400\n")
+            (battery / "status").write_text("Not charging\n")
+            snapshot.write_text(sample)
+            state = collect()
+            self.assertEqual(state["estimated_cpu_target_khz"], "2150400")
+            self.assertEqual(state["battery_status"], "not_charging")
+            self.assertEqual(state["charge_enabled"], "0")
+            self.assertEqual(state["charge_stage"], "7")
+            snapshot.write_text(sample.replace("busy=99", "busy=-1").replace("2150400", "-1"))
+            state = collect()
+            self.assertEqual(state["estimated_cpu_target_khz"], "unknown")
+            self.assertEqual(state["charge_command"], "0")
+            for bad in (sample + sample, sample.replace("passive=1", "passive=0"),
+                        sample.replace("busy=99", "busy=101"), sample.strip() + " extra",
+                        sample.replace("2150400", "2515200"), sample.replace("stage=", "busy="),
+                        sample.replace("enabled=0", "enabled=foo"), sample.replace("busy=99", "busy=-1")):
+                snapshot.write_text(bad)
+                state = collect()
+                self.assertEqual(state["charge_enabled"], "unknown")
+                self.assertEqual(state["estimated_cpu_target_khz"], "unknown")
 
     @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "POSIX shell required")
     def test_storage_counter_failures(self):
@@ -275,6 +299,15 @@ SND_SOC_DAPM_AIF_IN("SLIMRX{rx}", NULL, {rx - 1},
         self.assertNotRegex(src, r"set_property|update_bits|writel|enable_irq")
         self.assertIn("POWER_SUPPLY_STATUS_NOT_CHARGING", module["test_source"]())
         self.assertIn("# CONFIG_CHARGER_QCOM_SMB2 is not set", read(KERNEL / "peripheral-compile.config"))
+
+    def test_optional_estimates_are_read_only(self):
+        inc = read(KERNEL / "evert-live.inc")
+        policy = read(KERNEL / "evert-decisions.inc")
+        self.assertIn("static DEVICE_ATTR_RO(evert_observation);", inc)
+        self.assertEqual(inc.count("regmap_read("), 10)
+        self.assertNotRegex(inc + policy, r"regmap_(?!read)|_store\(|_set_rate|write[lb]|cpufreq_register|vote\(")
+        self.assertIn("CONFIG_CPU_FREQ=y", read(KERNEL / "peripheral-compile.config"))
+        self.assertIn("evert_observation_show", read(KERNEL / "check-peripheral-build.sh"))
 
     def test_sensor_bounds(self):
         layout = runpy.run_path(str(KERNEL / "import-evert-sns-layout.py"))

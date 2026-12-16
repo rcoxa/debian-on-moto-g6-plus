@@ -18,12 +18,14 @@ cp -- "$here/import-evert-smgr-accel.py" "$here/import-evert-slim2-playback.py" 
 export KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=evert
 mkdir source objects
 cp -- "$here/import-evert-pm660-input.py" "$here/evert-pm660-input.inc" .
+cp -- "$here/evert-live.inc" "$here/evert-decisions.inc" .
 python3 -B import-evert-pm660-input.py --test-source | cc -std=c11 -O2 -Wall -Wextra -Werror -x c - -o check-input
 ./check-input
 tar --strip-components=1 --no-same-owner -xzf "$archive" -C source
 gauge=source/drivers/power/supply/pmi8998_fg.c
-python3 -B import-evert-pm660-input.py "$gauge" review-gauge.c
+python3 -B import-evert-pm660-input.py --live "$gauge" review-gauge.c
 cp -- review-gauge.c "$gauge"
+cp -- evert-live.inc evert-decisions.inc source/drivers/power/supply/
 printf '%s\n' 0118400a8373373d698f86f4a123f190d423a7ca >source/.evert-commit
 python3 -B import-evert-slim-ngd-teardown.py source --manager-remove --check > audio-patch.log
 python3 -B import-evert-slim-ngd-teardown.py source --manager-remove >> audio-patch.log
@@ -67,6 +69,9 @@ objects=(
 cd "$out"
 grep -aFq 'evert-ngd: remove commit' drivers/slimbus/qcom-ngd-ctrl.o
 grep -aFq 'evert-sns-v1 id=' drivers/soc/qcom/qcom_sns_reg.o
+grep -qx '# CONFIG_CHARGER_QCOM_SMB2 is not set' .config
+grep -aFq 'estimate_khz=' drivers/power/supply/pmi8998_fg.o
+grep -aFq 'evert_observation_show' drivers/power/supply/pmi8998_fg.o
 for object in "${objects[@]}"; do
     "${CROSS_COMPILE}readelf" -h "$object" | grep -Eq 'Machine: +AArch64'
     echo "AArch64 $object"

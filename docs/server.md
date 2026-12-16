@@ -55,9 +55,9 @@ The next boot added the battery observer. All 32 scheduled checks succeeded on t
 
 ### Full Debian root
 
-All three temporary boots reached Phosh on the phone. The first run stopped because the return deadline moved during startup. The second used a deadline relative to boot. The observer rejected the exact-minute representation of that deadline. A corrected observer accepted the same image on the third run and measured zero drift across clock synchronization.
+The first three temporary boots reached Phosh on the phone. The first run stopped because the return deadline moved during startup. The second used a deadline relative to boot. The observer rejected the exact-minute representation of that deadline. A corrected observer accepted the same image on the third run and measured zero drift across clock synchronization.
 
-On the last boot, transfer and verification over USB took about 103 seconds. The package inventory matched all 951 entries. GNOME Web, Text Editor and the NetworkManager client answered version queries from the full root. Their interactive behavior on this build still needs testing. The phone accepted two Wi-Fi SSH logins and verified an HTTPS certificate after network time synchronization.
+On the third boot, transfer and verification over USB took about 103 seconds. The package inventory matched all 951 entries. GNOME Web, Text Editor and the NetworkManager client answered version queries from the full root. Their interactive behavior on this build still needs testing. The phone accepted two Wi-Fi SSH logins and verified an HTTPS certificate after network time synchronization.
 
 All 16 health checks passed over 228 seconds. The same compositor stayed active, both disks remained read-only and write and discard counters stayed at zero. The highest sampled sensor reading was 42.1 °C. The battery stayed between 31.0 and 31.3 °C at a reported full charge. The system returned by software with both boot partitions unchanged. This short run cannot establish sustained uptime or charging below full capacity.
 
@@ -67,6 +67,21 @@ The installed Droidian system and the LineageOS 20 source share the relevant Mot
 
 An offline ARM64 build of the older kernel linked the original drivers with SquashFS support. The original watchdog and CPU quota interfaces differ from those used by the native Debian services. Charger decisions also depend on the battery profile, thermal limits and several independent inputs. The tests exercised the decision logic only. We have no validated charger or frequency control on the native build. Keep the installed recovery system.
 
+### On-device power comparison
+
+On 16 December 2026 a fourth temporary boot ran the [read-only observer](../kernel/evert-live.inc) in the native kernel. Transfer and verification took 103.6 seconds. The same 951 packages, Phosh, two Wi-Fi SSH logins and network time checks passed. All 17 periodic checks passed over 227.7 seconds. Both disks stayed read-only with zero writes and discards. The phone rebooted by software into the installed system. Both boot partition hashes matched the pre-test values.
+
+| Measurement on this handset | Native Debian kernel | Installed Motorola kernel under Droidian |
+| --- | --- | --- |
+| CPU load response | The estimate rose from 787 to 2,150 MHz and fell back. Active cycles on the two online cores stayed around 1,670 MHz. No CPUFreq policies appeared. | The same selector, evaluated ahead of time, limited the existing governor through temporary CPUFreq ceilings. Active cycles tracked 787, 1,113, 1,344 and 787 MHz on one group and 614, 883, 1,094 and 614 MHz on the other. Both original limits were restored. |
+| Battery | USB online, charging disabled at all 17 checks. The gauge read 100%. The cell supplied current. | The first minute showed a loss of 3.93 mAh despite a charging indication. In a later 150-second interval, 30 consecutive increases in the gauge counter added up to 8.57 mAh. The cell temperature was 32 °C. |
+
+The initial battery percentage alone could not distinguish these phases. The drivers also use opposite current signs. On this RAM kernel, positive battery current indicates charging. The installed gauge uses negative current for charging. Measurements from the two boots must be normalized before comparison. A 500 mA USB input limit does not measure the current entering the cell.
+
+The [peripheral build check](../kernel/check-peripheral-build.sh) compiles the optional observer into the gauge object. The added battery attribute is read-only. It estimates a CPU target using the busier of the two online cores, the measured boot plateau and this handset's frequency table. The first sample, stale intervals and inconsistent idle accounting can yield an unknown estimate. The step classifier starts fresh for each sample and cannot decide when to terminate charging. Both estimates are for diagnostics only.
+
+The native tree lacks the CPU clock and performance domain setup for this board. The [SDM630 OSM patch series](https://lists.openwall.net/linux-kernel/2021/07/01/312) explains how the operating system must initialize the hardware. Other variants can use different clock tables. Never apply a table from these measurements to another handset. The PM660 charger remains disabled pending independent validation of profile selection, temperature handling, watchdog behavior, input limits and end-of-charge protection. Keep the installed system available for recovery and charging.
+
 ## Read the current state
 
 On the compatible temporary RAM system, run the [read-only health report](../mobile/check-ram-health.sh) from the project directory.
@@ -75,7 +90,7 @@ On the compatible temporary RAM system, run the [read-only health report](../mob
 sh mobile/check-ram-health.sh
 ```
 
-The report prints memory, CPU, battery and temperature measurements, Wi-Fi carrier, service states, clock synchronization and storage checks. It refuses a different board or root layout. A missing reading is unknown. A storage check passes only if both expected disks are read-only and their write and discard counters are zero. This point-in-time check cannot establish long-term stability or physical charging.
+The report prints memory, CPU, battery and temperature measurements, Wi-Fi carrier, service states, clock synchronization and storage checks. It refuses a different board or root layout. With the optional observer, it also reports the charger command, enable state, hardware stage and estimated CPU target. Stage 7 means disabled. A missing or invalid sample is unknown. A storage check passes only if both expected disks are read-only and their write and discard counters are zero. This point-in-time check cannot establish long-term stability or physical charging.
 
 The [cycle sampler](../mobile/measure-evert-cycles.py) requires Python 3 on the two-core ARM64 test boot and access to hardware performance counters. It measures its own short bursts of computation, restores task affinity and leaves clock settings unchanged. Each sample is an estimate of an active rate. The idle and boost limits cannot be inferred from it.
 

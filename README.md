@@ -62,7 +62,7 @@ Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 
 | Sensors | Five types delivered samples through Qualcomm SMGR. The desktop detected the accelerometer and a screen turn was visible once | Turning the phone was followed by display loss and unexpected restarts. Keep automatic rotation disabled |
 | Bluetooth | BlueZ and its D-Bus interface ran. The kernel answered an HCI management query | Zero controllers. Physical UART disabled. Firmware loading and pairing remain unverified |
 | Camera | CAMSS enumerated 19 entities. Six video nodes answered V4L2 capability and format queries | Zero connected image sensors. No capture |
-| Power | [USB input and battery status](docs/server.md#power-and-remaining-risks) are visible separately. The RAM session could dim the screen and limit application CPU time | The battery did not charge under native Debian. CPU frequency control and suspend with resume remain unverified |
+| Power | [On-device tests](docs/server.md#on-device-power-comparison) measured CPU frequency and battery current. The RAM session could dim the screen and limit application CPU time | Charging and dynamic CPU frequency control worked only with the installed kernel. Suspend and resume still need testing |
 | Other hardware | Read-only microSD detection worked | GPS and cellular service remain incomplete |
 
 See the [hardware test report](docs/validation.md) for the baseline runs and the [peripheral report](docs/peripherals.md) for the integrated Mobile test and earlier driver experiments.

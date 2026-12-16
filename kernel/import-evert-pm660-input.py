@@ -141,10 +141,37 @@ int main(void) {
 """
 
 
+def integrate_live(source,inc,decisions):
+    assert __debug__ and source.count("static void evert_poll_power(")==1
+    assert re.findall(r'\bregmap_(\w+)\(',inc)==["read"]*10
+    assert re.findall(r'regmap_read\(chip->regmap, (0x\w+),',inc)==[
+        "0x1006","0x1007","0x100b","0x100c","0x1042","0x1061","0x1070","0x1090","0x1607","0x1651"]
+    assert all(t not in inc+decisions for t in (
+        "regmap_write","update_bits","set_property","request_irq","writel","writeb","ioremap","wrmsr",
+        "cpufreq_register","cpufreq_driver","clk_set","regulator_","vote(","_store(","__initcall","DEVICE_ATTR_RW"))
+    assert "static DEVICE_ATTR_RO(evert_observation);" in inc
+    assert "static int evert_index(" in decisions and "static int evert_classify(" in decisions
+    assert "evert-live" not in source and "attr_grp" not in source
+    def unique(needle,new):
+        nonlocal source
+        assert source.count(needle)==1
+        source=source.replace(needle,new)
+    hdr="struct pmi8998_fg_chip {\n"
+    unique(hdr,hdr+"\tstruct mutex ev_lock;\n\tu64 ev_wall[2], ev_idle[2];\n")
+    start="static enum power_supply_property evert_fg_telemetry_props[] = {"
+    unique(start,'#include "evert-live.inc"\n\n'+start)
+    first="\t\tsupply_config.drv_data = chip;\n\t\tchip->batt_psy = "
+    unique(first,"\t\tmutex_init(&chip->ev_lock);\n\t\tsupply_config.attr_grp = evert_snapshot_groups;\n"+first)
+    usb="\t\tchip->evert_usb = devm_power_supply_register("
+    unique(usb,"\t\tsupply_config.attr_grp = NULL;\n"+usb)
+    return source
+
+
 def main():
     if not __debug__:
         raise SystemExit("Run with normal Python checks enabled")
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true", help="Include the optional read-only estimates")
     parser.add_argument("--test-source", action="store_true")
     parser.add_argument("source", type=Path, nargs="?")
     parser.add_argument("output", type=Path, nargs="?")
@@ -157,6 +184,9 @@ def main():
     patched = transform(transform_driver(args.source.read_text()))
     if transform(patched) != patched:
         raise ValueError("Inconsistent observer patch")
+    if args.live:
+        patched = integrate_live(patched, (HERE / "evert-live.inc").read_text(encoding="ascii"),
+                                 (HERE / "evert-decisions.inc").read_text(encoding="ascii"))
     with args.output.open("x", encoding="utf-8", newline="\n") as output:
         output.write(patched)
 

@@ -60,6 +60,38 @@ case "$status" in
     *) status=unknown ;;
 esac
 printf 'battery_status=%s\n' "$status"
+# The optional Evert kernel snapshot contains estimates. Only expose validated
+# numbers from this ABI. Never infer charging from USB or from an estimated step.
+estimate() {
+    awk '
+        BEGIN {
+            count=split("v passive online decic soc uv ua stage faults limited command enabled hard soft wd fcc_raw fv_raw icl_raw step busy estimate_khz", keys, " ")
+        }
+        NR != 1 || NF != count {bad=1; next}
+        {
+            for (i=1; i<=NF; ++i) {
+                if (split($i, p, "=")!=2 || p[2] !~ /^-?[0-9]+$/ || p[1]!=keys[i]) bad=1
+                x[p[1]]=p[2]
+            }
+        }
+        END {
+            if (bad || x["v"]!="1" || x["passive"]!="1" ||
+                x["command"] !~ /^[01]$/ || x["enabled"] !~ /^[01]$/ ||
+                x["stage"] !~ /^[0-7]$/ || x["busy"] !~ /^(-1|[0-9][0-9]?|100)$/ ||
+                x["estimate_khz"] !~ /^(-1|787200|1113600|1344000|1516800|1670400|1881600|2016000|2150400|2208000)$/ ||
+                (x["busy"]=="-1") != (x["estimate_khz"]=="-1")) exit 1
+            print "charge_command=" x["command"]
+            print "charge_enabled=" x["enabled"]
+            print "charge_stage=" x["stage"]
+            print "estimated_cpu_target_khz=" (x["estimate_khz"]=="-1" ? "unknown" : x["estimate_khz"])
+        }
+    ' "$1"
+}
+if [ -r "$battery/evert_observation" ] && observation=$(estimate "$battery/evert_observation" 2>/dev/null); then
+    printf '%s\n' "$observation"
+else
+    printf '%s\n' charge_command=unknown charge_enabled=unknown charge_stage=unknown estimated_cpu_target_khz=unknown
+fi
 number backlight_raw /sys/class/backlight/backlight/actual_brightness
 number wifi_carrier /sys/class/net/wlan0/carrier
 number wifi_carrier_losses /sys/class/net/wlan0/carrier_down_count
