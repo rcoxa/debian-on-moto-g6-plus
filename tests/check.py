@@ -23,6 +23,38 @@ def read(path):
 
 class Snapshot(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "POSIX shell required")
+    def test_usb_and_battery_report_separate_states(self):
+        src = read(MOBILE / "check-ram-health.sh")
+        snippet = src[src.index("number() {"):src.index("number backlight_raw")]
+        snippet = snippet.replace("/sys/class/power_supply/", '"$1"/')
+        self.assertNotIn("/sys/", snippet)
+        with tempfile.TemporaryDirectory() as tmp:
+            usb = Path(tmp) / "evert-usb"
+            battery = Path(tmp) / "evert-battery"
+            usb.mkdir()
+            battery.mkdir()
+
+            def collect():
+                result = subprocess.run(["sh", "-eu", "-c", snippet, "test", tmp],
+                                        text=True, capture_output=True, timeout=5, check=True)
+                return dict(line.split("=", 1) for line in result.stdout.splitlines())
+
+            self.assertEqual(collect()["usb_online"], "unknown")
+            (usb / "present").write_text("1\n")
+            (usb / "online").write_text("1\n")
+            (battery / "capacity").write_text("100\n")
+            for state, expected in (("Not charging", "not_charging"), ("Charging", "charging"),
+                                    ("Discharging", "discharging"), ("Full", "full"),
+                                    ("unrecognized value", "unknown")):
+                (battery / "status").write_text(state + "\n")
+                report = collect()
+                self.assertEqual(report["battery_status"], expected)
+                self.assertEqual(report["usb_online"], "1")
+            (usb / "online").write_text("0\n")
+            self.assertEqual(collect()["usb_online"], "0")
+            self.assertEqual(collect()["usb_present"], "1")
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "POSIX shell required")
     def test_storage_counter_failures(self):
         src = read(MOBILE / "check-ram-health.sh")
         fragment = src[src.index("n=0\nfor disk in "):]
@@ -176,7 +208,8 @@ class Snapshot(unittest.TestCase):
                     "QCOM_SNS_REG", "IIO_QCOM_SMGR", "SND_SOC_CS35L35"):
             self.assertIn(f"CONFIG_{opt}=y", options)
         objects = script.split("\nobjects=(\n", 1)[1].split("\n)", 1)[0].split()
-        self.assertEqual(len(set(objects)), 16)
+        self.assertEqual(len(set(objects)), 17)
+        self.assertIn("drivers/power/supply/pmi8998_fg.o", objects)
         self.assertIn("sound/soc/codecs/cs47l35.o", objects)
         self.assertTrue(all(item.endswith(".o") for item in objects))
         self.assertIn("drivers/slimbus/qcom-ngd-ctrl.o", objects)
@@ -208,6 +241,15 @@ SND_SOC_DAPM_AIF_IN("SLIMRX{rx}", NULL, {rx - 1},
                         fixture.replace("Slim2 Playback", "Slim1 Playback")):
             with self.assertRaises(ValueError):
                 transform(invalid)
+
+    def test_observer_has_no_charger_control(self):
+        module = runpy.run_path(str(KERNEL / "import-evert-pm660-input.py"))
+        src = module["CODE"]
+        self.assertEqual(set(re.findall(r"\bregmap_(\w+)\(", src)), {"read"})
+        self.assertEqual(src.count("regmap_read("), 5)
+        self.assertNotRegex(src, r"set_property|update_bits|writel|enable_irq")
+        self.assertIn("POWER_SUPPLY_STATUS_NOT_CHARGING", module["test_source"]())
+        self.assertIn("# CONFIG_CHARGER_QCOM_SMB2 is not set", read(KERNEL / "peripheral-compile.config"))
 
     def test_sensor_bounds(self):
         layout = runpy.run_path(str(KERNEL / "import-evert-sns-layout.py"))

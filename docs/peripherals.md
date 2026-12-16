@@ -116,4 +116,4 @@ The first transfer completed but the phone returned to fastboot before USB netwo
 
 ## Scope of the build check
 
-The [optional host check](build.md#6-optional-peripheral-build) validates 16 ARM64 objects covering SLIMbus, Q6 AFE, CS47L35, CS35L35, Qualcomm Bluetooth, CAMSS, OV5675, the sensor registry, SMGR and four IIO sensor drivers. It uses a fresh community kernel with a compile-only configuration. It does not reproduce the full device tree, lab kernel, user session, firmware or calibration. The speaker amplifier and camera sensors are never powered by the check.
+The [optional host check](build.md#6-optional-peripheral-build) validates 17 ARM64 objects covering the [read-only PM660 observer](server.md#power-and-remaining-risks), SLIMbus, Q6 AFE, CS47L35, CS35L35, Qualcomm Bluetooth, CAMSS, OV5675, the sensor registry, SMGR and four IIO sensor drivers. It uses a fresh community kernel with a compile-only configuration. It does not reproduce the full device tree, lab kernel, user session, firmware or calibration. The speaker amplifier and camera sensors are never powered by the check.

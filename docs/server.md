@@ -4,7 +4,7 @@ We tested one XT1926-8 on 16 December 2026. The phone ran Debian in RAM with Pho
 
 ## What survives a reboot?
 
-The same boot image can bring up Wi-Fi, key-based SSH and network time without a desktop login or an application upload. At every start, the phone reads one existing Wi-Fi profile from the installed system in a private, read-only mount and copies it into temporary memory. The mount is detached before the connection starts. Changes to this copy disappear on reboot. Removing the installed system would also remove a dependency of this test.
+Earlier server runs loaded a Wi-Fi profile by mounting the installed system image read-only. Two subsequent RAM boots connected using an encrypted native profile without mounting the Droidian image. The phone opened the profile in temporary memory and accepted a wireless SSH login before loading the extra desktop applications. A separate native record and the base filesystem still live on internal storage. Network changes disappear on reboot.
 
 A Linux host still sends the temporary boot image and later supplies the extra desktop applications. The private image contains device-specific authentication material. The public repository omits this image, the profile importer, network credentials and host configuration.
 
@@ -35,7 +35,27 @@ The final 20-minute run kept the display on with no deliberate disconnects. One 
 
 The backlight returned to its initial level after four minutes at a lower setting. A single wireless SSH session delivered nine samples across this transition over 82 seconds of phone uptime. Both CPU cores accumulated time in three idle states. We found twelve thermal zones, one GPU cooling device and no CPU frequency policy. CPU idle counters cannot establish system suspend or wake reliability.
 
-The battery reported 100% with USB power present. Active charging, runtime on battery, CPU thermal throttling and suspend with resume remain unverified. The tested image disables the charger driver and lacks the battery reference that the driver requires. The original board configuration uses a separate current limit and a Motorola temperature table. The native driver does not read this table directly. Keep the installed recovery path intact.
+The early tests began with a full battery. We repeated the measurements below full charge. The battery gauge reported 91% in one session and 94% in a second session. All 62 readings across those sessions, including a retry, showed valid USB input, a disabled charge stage and no positive current into the battery. The installed system reported charging on the same cable. The difference in reported percentages across boots cannot establish how much energy was stored.
+
+The [read-only PM660 observer](../kernel/evert-pm660-input.inc) adds USB presence, USB power availability and battery status to the native kernel. The state decoder checks the charge stage, input path, enable flags and measured current. A later test with the gauge at 100% showed USB online and the battery reporting `Not charging`. UPower saw external power and reported discharging. This observer cannot enable charging or change current limits.
+
+The native kernel lacks a configured charging path. Its generic charger driver requires a battery reference and does not interpret the board's Motorola temperature table. The original software also uses a separate board current limit. **Keep a working recovery and charging path.** The current RAM system cannot safely replace the installed system.
+
+### CPU and temperature
+
+Short per-thread cycle counts showed active rates close to 1.67 GHz on both online cores. Both cores used three idle states. There was no CPU frequency policy or CPU cooling link. The hardware performance controller used by the original system has a different register layout from the generic kernel driver.
+
+A temporary service watched twelve thermal zones and the battery gauge. Synthetic temperature transitions exercised the real application CPU budget at 120% and 60% of one core. The display dimmed in two steps and both settings returned to their initial values. SSH stayed outside the application budget. This test did not heat the battery deliberately or validate physical thermal throttling.
+
+### Native profile follow-up
+
+The first native profile run accepted four wireless logins. One of 25 primary health checks found a lost carrier. The immediate retry and the next scheduled check passed. This run failed the uninterrupted connectivity requirement.
+
+The next boot added the battery observer. All 32 scheduled checks succeeded on the first attempt during a seven-minute window. Seven wireless SSH logins reached the same boot. The carrier loss counter did not increase during sampling. The thermal service recorded a peak of 41.8 °C and battery readings stayed between 30.3 and 30.8 °C. Both protected disks recorded zero write and discard operations. The installed system returned by software with both boot partitions unchanged. These short runs do not establish continuous server availability.
+
+### Full Debian root
+
+The phone still booted a small read-only base. A separate full root contains 951 installed packages. Under ARM64 emulation on the build host, the package versions matched the inventory and the dynamic loader resolved the dependencies of eleven programs. The browser, editor and network tools responded to version queries. We prepared an offline initramfs change for the preinstalled network, audio and time services. This full root has yet to boot on the phone. The installed system remains necessary for the tested recovery procedure.
 
 ## Read the current state
 
@@ -46,3 +66,11 @@ sh mobile/check-ram-health.sh
 ```
 
 The report prints memory, CPU, battery and temperature measurements, Wi-Fi carrier, service states, clock synchronization and storage checks. It refuses a different board or root layout. A missing reading is unknown. A storage check passes only if both expected disks are read-only and their write and discard counters are zero. This point-in-time check cannot establish long-term stability or physical charging.
+
+The [cycle sampler](../mobile/measure-evert-cycles.py) requires Python 3 on the two-core ARM64 test boot and access to hardware performance counters. It measures its own short bursts of computation, restores task affinity and leaves clock settings unchanged. Each sample is an estimate of an active rate. The idle and boost limits cannot be inferred from it.
+
+Run the [temperature decision tests](../mobile/test-thermal-policy.sh) on a Linux build host with Bash. The test uses synthetic inputs and never changes device settings. Its thresholds are experimental workload limits for this test setup. They are unsuitable for charging control.
+
+```sh
+bash mobile/test-thermal-policy.sh --self-test
+```

@@ -41,9 +41,22 @@ number battery_percent "$battery/capacity"
 number battery_decidegrees_c "$battery/temp"
 number battery_microvolts "$battery/voltage_now"
 number battery_microamps "$battery/current_now"
+input=/sys/class/power_supply/evert-usb
+number usb_present "$input/present"
+number usb_online "$input/online"
+status=$(cat "$battery/status" 2>/dev/null || :)
+case "$status" in
+    Charging) status=charging ;;
+    'Not charging') status=not_charging ;;
+    Discharging) status=discharging ;;
+    Full) status=full ;;
+    *) status=unknown ;;
+esac
+printf 'battery_status=%s\n' "$status"
 number backlight_raw /sys/class/backlight/backlight/actual_brightness
 number wifi_carrier /sys/class/net/wlan0/carrier
-for unit in phosh.service systemd-timesyncd.service evert-lan.socket evert-lan.service; do
+number wifi_carrier_losses /sys/class/net/wlan0/carrier_down_count
+for unit in phosh.service systemd-timesyncd.service evert-lan.socket evert-lan.service evert-thermal.service; do
     state=$(systemctl is-active "$unit" 2>/dev/null || :)
     case "$state" in
         active|inactive|activating|deactivating|failed) ;;

@@ -17,7 +17,13 @@ cp -- "$here/import-evert-slim-ngd-teardown.py" "$here/import-evert-sns-layout.p
 cp -- "$here/import-evert-smgr-accel.py" "$here/import-evert-slim2-playback.py" .
 export KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=evert
 mkdir source objects
+cp -- "$here/import-evert-pm660-input.py" "$here/evert-pm660-input.inc" .
+python3 -B import-evert-pm660-input.py --test-source | cc -std=c11 -O2 -Wall -Wextra -Werror -x c - -o check-input
+./check-input
 tar --strip-components=1 --no-same-owner -xzf "$archive" -C source
+gauge=source/drivers/power/supply/pmi8998_fg.c
+python3 -B import-evert-pm660-input.py "$gauge" review-gauge.c
+cp -- review-gauge.c "$gauge"
 printf '%s\n' 0118400a8373373d698f86f4a123f190d423a7ca >source/.evert-commit
 python3 -B import-evert-slim-ngd-teardown.py source --manager-remove --check > audio-patch.log
 python3 -B import-evert-slim-ngd-teardown.py source --manager-remove >> audio-patch.log
@@ -38,6 +44,7 @@ grep -E '^CONFIG_[A-Z0-9_]+=y$' peripheral-compile.config | while read -r option
     grep -qxF "$option" "$out/.config" || { echo "missing $option"; exit 2; }
 done
 targets=(
+  drivers/power/supply/pmi8998_fg.o
   drivers/slimbus/stream.o drivers/slimbus/qcom-ngd-ctrl.o sound/soc/qcom/qdsp6/q6afe.o
   drivers/media/platform/qcom/camss/ drivers/media/i2c/ov5675.o
   drivers/bluetooth/ net/bluetooth/
@@ -48,6 +55,7 @@ targets=(
 )
 "${build[@]}" "${targets[@]}" >compile.log 2>&1 || { tail -n 16 compile.log >&2; exit 1; }
 objects=(
+  drivers/power/supply/pmi8998_fg.o
   drivers/slimbus/stream.o drivers/slimbus/qcom-ngd-ctrl.o sound/soc/qcom/qdsp6/q6afe.o
   drivers/media/platform/qcom/camss/camss.o drivers/media/i2c/ov5675.o
   drivers/bluetooth/hci_qca.o drivers/bluetooth/btqca.o net/bluetooth/hci_core.o

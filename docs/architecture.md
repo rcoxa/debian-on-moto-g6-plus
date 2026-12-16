@@ -8,7 +8,7 @@ The phone runs Debian arm64 directly on the Snapdragon 630. The native session u
 2. A temporary U-Boot selector starts the device-specific kernel and initramfs. The lab uses a [community U-Boot tree](https://github.com/sdm660-mainline/u-boot/commit/608a227567373f0274617e8829398fb0c1f1c1a5) with local changes.
 3. Early userspace copies a verified SquashFS from internal storage to RAM, releases the storage mount and uses a tmpfs-backed overlay. The storage devices remain read-only in native Linux. The root filesystem needs no NBD server.
 4. USB NCM provides a connection to the host. The host checks the pinned SSH identity and the storage state, then supplies the verified application package. The running system extracts files into the RAM overlay.
-5. The lab helper reads a single authorized WPA-PSK profile on the phone through two temporary read-only mounts with journal replay disabled. It builds a minimal root-only keyfile in tmpfs, releases both mounts and lets NetworkManager connect. Credentials stay on the phone.
+5. The original lab helper opened the installed system image to import a Wi-Fi profile. The later power tests used an encrypted profile in the temporary boot and a separate native unlocking record on internal storage. A private service opens the profile in RAM. The system can connect before the host supplies extra applications. Both experiments discard network changes at reboot.
 6. Once online, `systemd-timesyncd` sets the system clock. The test checks DNS, TLS, the watchdog, the RTC alarm and the monotonic return timer.
 7. A controlled reboot discards the overlay and returns the test unit to its installed system. The host compares the boot partition hashes before and after.
 
