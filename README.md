@@ -46,7 +46,7 @@ These properties cannot identify a replacement panel. Stop if the screen or touc
 
 ## What works on the phone?
 
-On **16 December 2026** the [full Debian root](docs/server.md#full-debian-root) booted on one phone over USB. Phosh, Wi-Fi, SSH and time synchronization worked with 951 packages on Linux 7.3.6. A [separate headless test](docs/server.md#debian-with-the-motorola-power-drivers) on a rebuilt Motorola kernel demonstrated charging, automatic charge termination and dynamic frequency scaling on both CPU groups. No single build has demonstrated all of these features. Keep a working recovery system.
+On **16 December 2026** the [full Debian root](docs/server.md#full-debian-root) booted on one phone over USB. Phosh, Wi-Fi, SSH and time synchronization worked with 951 packages on Linux 7.3.6. A [separate test on a rebuilt Motorola kernel](docs/server.md#charging-with-the-desktop-running) showed charging from 92% to 94%, CPU scaling, Phosh framebuffer updates and authenticated USB SSH. A follow-up radio test caused a kernel panic. Both boot slots were unchanged after recovery. Keep a working recovery system.
 
 Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 and Phoc 0.46.0. The project uses a [community Linux tree](https://github.com/sdm660-mainline/linux/commit/0118400a8373373d698f86f4a123f190d423a7ca) with additional device patches.
 
@@ -62,7 +62,7 @@ Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 
 | Sensors | Five types delivered samples through Qualcomm SMGR. The desktop detected the accelerometer and a screen turn was visible once | Turning the phone was followed by display loss and unexpected restarts. Keep automatic rotation disabled |
 | Bluetooth | BlueZ and its D-Bus interface ran. The kernel answered an HCI management query | Zero controllers. Physical UART disabled. Firmware loading and pairing remain unverified |
 | Camera | CAMSS enumerated 19 entities. Six video nodes answered V4L2 capability and format queries | Zero connected image sensors. No capture |
-| Power | [Debian with the Motorola power drivers](docs/server.md#debian-with-the-motorola-power-drivers) charged the battery and scaled both CPU groups in RAM | The [mainline build](docs/server.md#on-device-power-comparison) still lacks these controls. Suspend, resume and sustained charging remain unverified |
+| Power | [Debian with the Motorola power drivers](docs/server.md#debian-with-the-motorola-power-drivers) charged the battery, stopped charging at full and scaled both CPU groups in RAM | The [mainline build](docs/server.md#on-device-power-comparison) still lacks these controls. Suspend, resume and long-term charging remain unverified |
 | Other hardware | Read-only microSD detection worked | GPS and cellular service remain incomplete |
 
 See the [hardware test report](docs/validation.md) for the baseline runs and the [peripheral report](docs/peripherals.md) for the integrated Mobile test and earlier driver experiments.

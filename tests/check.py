@@ -22,6 +22,21 @@ def read(path):
 
 
 class Snapshot(unittest.TestCase):
+    def test_continuous_charge_requires_a_consistent_counter_and_current(self):
+        check = runpy.run_path(str(MOBILE / "check-charge-tail.py"))["check_interval"]
+        rows = [[i * 2000, 1, 1, -180000, 3000000 + 100 * i, 300, 1, 1]
+                for i in range(32)]
+        self.assertEqual(check(rows), (62000, 3100, 3100.0))
+        for field, value in enumerate((1, 0, 0, 0, 3000001, 375, 0, 0)):
+            changed = [row[:] for row in rows]
+            changed[8][field] = value
+            with self.assertRaises(ValueError):
+                check(changed)
+        with self.assertRaises(ValueError):
+            check(rows[:30])
+        with self.assertRaises(ValueError):
+            check(rows[:-1] + [[62000, 1, 1, -180000, 3005000, 300, 1, 1]])
+
     def test_charge_tail_excludes_gauge_reset_and_rejects_invalid_samples(self):
         check = runpy.run_path(str(MOBILE / "check-charge-tail.py"))["check"]
         rows = [[i * 2000, 1, 1, -180000, 3000000 + 100 * i, 300, 1, 1]

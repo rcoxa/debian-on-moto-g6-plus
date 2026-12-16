@@ -100,9 +100,28 @@ The gauge already displayed 100% at the beginning of each test. This driver repo
 
 The OSM driver reports a requested performance state. A separate hardware cycle counter measured the active rate during each load. The requested rates returned to about 787 and 614 MHz at idle. The first run lost three periodic fields for the second group because the reader applied the group offset twice. The per-phase measurements used the correct core throughout. The full-root run fixed the periodic reader.
 
-The host sent the full SquashFS over a dedicated USB bulk interface in 22.2 seconds. The phone verified its checksum, mounted it read-only in RAM and ran programs inside that root. The package manager counted 951 installed packages. Python read both governors and the battery state. Version checks ran for systemd, the SSH client, NetworkManager and OpenSSL. The RAM supervisor remained PID 1. Service startup, graphical login, Wi-Fi and SSH connectivity on this kernel are still open tests. The older kernel is a hardware reference. It is unsuitable for a production server.
+The host sent the full SquashFS over a dedicated USB bulk interface in 22.2 seconds. The phone verified its checksum, mounted it read-only in RAM and ran programs inside that root. The package manager counted 951 installed packages. Python read both governors and the battery state. Version checks ran for systemd, the SSH client, NetworkManager and OpenSSL. The RAM supervisor remained PID 1. The older kernel is a hardware reference. It is unsuitable for a production server.
+
+#### Charging with the desktop running
+
+A later temporary boot started at 92% after a supervised discharge on the installed system. The artificial load had stopped and the phone had resumed charging before reboot. The host sent the root and a separate, per-session payload in 25.04 seconds. A read-only lower layer and a writable RAM overlay let selected Debian services run under the same supervisor. We validated key-based SSH logins over USB networking. The client verified the server key, kernel, distribution and account. The keys were specific to the session.
+
+| Window | Readings | Elapsed | Charge counter gain | Integrated battery current |
+| --- | ---: | ---: | ---: | ---: |
+| While the display gauge read 92% | 53 | 105.906 s | 14.781 mAh | 14.506 mAh |
+| Entire measured session, 92% to 94% | 187 | 379.674 s | 45.785 mAh | 44.966 mAh |
+
+The shorter window is part of the longer one. The battery sensor stayed at 33 °C. The charger sensor peaked at 41.3 °C. The two measurements come from the phone and share the same gauge. No external meter was used. This test did not cover the rest of the 85–92% range or a full charge cycle.
+
+Phoc rendered Phosh in software. A local Wayland client copied the 540 × 1080 output to the 1080 × 2160 Motorola framebuffer. The display driver accepted 1,832 updates, including 1,804 with nonuniform pixels. The bridge detected the Goodix input device. No physical taps were recorded. Visual quality, touch interaction, unlocking and wake from sleep still need hands-on checks.
+
+The USB supply reported a maximum of 500 mA while its input sensor peaked at 923 mA. The vendor driver caps the value returned by the maximum-current property for USB. It reports the sensor and settled current separately. Two follow-up runs requested a lower input ceiling through the existing driver. Each produced 21 readings after the change. The settled limit was 500 mA and the input sensor ranged from 446 to 475 mA. Both runs ended early with a modem crash. These numbers do not establish a safe cable rating or a long-term power budget.
+
+The radio trials used the phone's own firmware and selected vendor programs in an isolated filesystem. The storage drivers were excluded. The modem service used disposable copies in RAM. A direct firmware path let the audio DSP and modem report readiness. The modem storage service returned an error while opening the factory configuration, followed by a modem crash and a kernel panic at 50.11 seconds. Restoring the vendor path and slot properties and verifying the compressed file in two processes still led to the same error and a panic at 50.42 seconds. Both boots returned to the installed system and both boot slots matched their pre-test digests. Wi-Fi remains unresolved on this kernel. The precise cause is under investigation. Keep the installed recovery path intact. The repository excludes device-specific data, radio binaries, credentials, raw logs and boot images.
 
 #### Check an anonymous recording
+
+For a continuous charging interval, run `python3 mobile/check-charge-tail.py --interval < samples.csv` with the same fields below. Select at least one minute of consecutive samples. The checker rejects changes in charging state, a backwards counter, nonnegative current, gaps over three seconds and disagreement above four percent. A pass measures net charge gain over that interval only. Use the default mode for a trace that includes a transition to Full.
 
 Run `python3 mobile/check-charge-tail.py < samples.csv` offline. Use the exact header `ms,charging,enabled,ua,uah,temp_decic,usb_present,healthy`. Record elapsed milliseconds, state (1 for Charging and 0 for Full), charge permission, signed battery current in microamps, counter in microamp-hours, battery temperature in tenths of a degree, USB presence and good health. Use 1 for true and 0 for false. Exclude any other state or unknown measurement by rejecting that recording.
 
