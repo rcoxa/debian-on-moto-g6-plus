@@ -39,7 +39,7 @@ The early tests began with a full battery. We repeated the measurements below fu
 
 The [read-only PM660 observer](../kernel/evert-pm660-input.inc) adds USB presence, USB power availability and battery status to the native kernel. The state decoder checks the charge stage, input path, enable flags and measured current. A later test with the gauge at 100% showed USB online and the battery reporting `Not charging`. UPower saw external power and reported discharging. This observer cannot enable charging or change current limits.
 
-The native kernel lacks a configured charging path. Its generic charger driver requires a battery reference and does not interpret the board's Motorola temperature table. The original software also uses a separate board current limit. **Keep a working recovery and charging path.** The current RAM system cannot safely replace the installed system.
+The mainline kernel lacks a configured charging path. Its generic charger driver requires a battery reference and does not interpret the board's Motorola temperature table. The original software also uses a separate board current limit. A [separate RAM experiment](#debian-with-the-motorola-power-drivers) used the original controllers under Debian. **Keep a working recovery and charging path.** The current RAM system cannot safely replace the installed system.
 
 ### CPU and temperature
 
@@ -65,7 +65,7 @@ All 16 health checks passed over 228 seconds. The same compositor stayed active,
 
 The installed Droidian system and the LineageOS 20 source share the relevant Motorola kernel code. We compared the fuel gauge, charger, clock and CPU frequency drivers and replayed selected decision logic on a host and under ARM64 emulation. The two sets of frequencies reproduced the installed system's nine and seven options. The installed governor also uses device-specific load targets. The native kernel still exposed zero CPU frequency policies.
 
-An offline ARM64 build of the older kernel linked the original drivers with SquashFS support. The original watchdog and CPU quota interfaces differ from those used by the native Debian services. Charger decisions also depend on the battery profile, thermal limits and several independent inputs. The tests exercised the decision logic only. We have no validated charger or frequency control on the native build. Keep the installed recovery system.
+An initial offline ARM64 build linked the older drivers with SquashFS support. The original watchdog and CPU quota interfaces differ from those used by the mainline Debian services. Charger decisions depend on the battery profile, thermal limits and several independent inputs. The first tests exercised the decision logic offline.
 
 ### On-device power comparison
 
@@ -81,6 +81,32 @@ The initial battery percentage alone could not distinguish these phases. The dri
 The [peripheral build check](../kernel/check-peripheral-build.sh) compiles the optional observer into the gauge object. The added battery attribute is read-only. It estimates a CPU target using the busier of the two online cores, the measured boot plateau and this handset's frequency table. The first sample, stale intervals and inconsistent idle accounting can yield an unknown estimate. The step classifier starts fresh for each sample and cannot decide when to terminate charging. Both estimates are for diagnostics only.
 
 The native tree lacks the CPU clock and performance domain setup for this board. The [SDM630 OSM patch series](https://lists.openwall.net/linux-kernel/2021/07/01/312) explains how the operating system must initialize the hardware. Other variants can use different clock tables. Never apply a table from these measurements to another handset. The PM660 charger remains disabled pending independent validation of profile selection, temperature handling, watchdog behavior, input limits and end-of-charge protection. Keep the installed system available for recovery and charging.
+
+### Debian with the Motorola power drivers
+
+On 16 December 2026 the XT1926-8 PVT1 ran a separate ARM64 Linux 4.4.302 test kernel built from the Motorola branch. The kernel included the PM660 SMB2 charger, Gen 3 fuel gauge, OSM clock driver, CPRh regulators and MSM CPUFreq. The test image excluded internal storage drivers. A custom RAM init started Debian 13 programs without Android or Droidian services. These results apply only to that test kernel and board. The mainline build above still uses read-only observation.
+
+The first image started with the interactive governor selected at build time. It produced no USB samples and the installed system returned after about eight minutes. A likely explanation is initialization order. MSM registers CPU policies before this tree initializes the interactive governor's lock and worker. There was no crash trace to prove where execution stopped. Keeping the original startup governor and selecting interactive from userspace after checking both policies worked twice. The tests used standard CPUFreq ceilings from the phone's tables. They left voltage selection and charger safety decisions to the drivers.
+
+| Observation | Minimal Debian | Debian with the full root mounted |
+| --- | --- | --- |
+| Battery counter gain before termination | 3.526 mAh in 81.6 s | 3.255 mAh in 81.5 s |
+| Charge from integrating battery current | 3.487 mAh | 3.205 mAh |
+| First sample reporting full with a zero charge-current vote | 87.3 s | 87.0 s |
+| Active cycles per microsecond on CPU 1, three short loads | 787, 1084, 1284 | 787, 1082, 1284 |
+| Active cycles per microsecond on CPU 5, three short loads | 614, 859, 1032 | 614, 859, 1032 |
+
+The gauge already displayed 100% at the beginning of each test. This driver reports negative battery current during charging. Both the measured current and the charge counter showed energy entering the cell. We excluded the gauge's counter reset at the first full sample. The following sample showed a small discharge, with USB still connected. This covers only the end of a charge cycle. It provides no evidence about charging a depleted cell, reconnecting power, sustained heat or unattended use.
+
+The OSM driver reports a requested performance state. A separate hardware cycle counter measured the active rate during each load. The requested rates returned to about 787 and 614 MHz at idle. The first run lost three periodic fields for the second group because the reader applied the group offset twice. The per-phase measurements used the correct core throughout. The full-root run fixed the periodic reader.
+
+The host sent the full SquashFS over a dedicated USB bulk interface in 22.2 seconds. The phone verified its checksum, mounted it read-only in RAM and ran programs inside that root. The package manager counted 951 installed packages. Python read both governors and the battery state. Version checks ran for systemd, the SSH client, NetworkManager and OpenSSL. The RAM supervisor remained PID 1. Service startup, graphical login, Wi-Fi and SSH connectivity on this kernel are still open tests. The older kernel is a hardware reference. It is unsuitable for a production server.
+
+#### Check an anonymous recording
+
+Run `python3 mobile/check-charge-tail.py < samples.csv` offline. Use the exact header `ms,charging,enabled,ua,uah,temp_decic,usb_present,healthy`. Record elapsed milliseconds, state (1 for Charging and 0 for Full), charge permission, signed battery current in microamps, counter in microamp-hours, battery temperature in tenths of a degree, USB presence and good health. Use 1 for true and 0 for false. Exclude any other state or unknown measurement by rejecting that recording.
+
+The check requires a continuous interval sampled at most three seconds apart. It compares the change in the counter with trapezoidal integration of the current. It ignores the first current reading at Full to allow one delayed conversion. Its four percent tolerance and temperature window describe this experiment only. A passing trace cannot establish battery safety. The tool has no hardware access and never changes a setting.
 
 ## Read the current state
 

@@ -22,6 +22,21 @@ def read(path):
 
 
 class Snapshot(unittest.TestCase):
+    def test_charge_tail_excludes_gauge_reset_and_rejects_invalid_samples(self):
+        check = runpy.run_path(str(MOBILE / "check-charge-tail.py"))["check"]
+        rows = [[i * 2000, 1, 1, -180000, 3000000 + 100 * i, 300, 1, 1]
+                for i in range(6)]
+        rows += [[i * 2000, 0, 0, -180000 if i == 6 else 8000, 3100000, 300, 1, 1]
+                 for i in range(6, 10)]
+        self.assertEqual(check(rows), (10000, 500, 500.0, 12000))
+        for index, field, value in [(1, 0, 4200), (1, 1, 0), (6, 2, 1),
+                                    (3, 3, 1), (5, 4, 3000020), (2, 5, 390),
+                                    (1, 6, 0), (4, 7, 0), (9, 3, -1)]:
+            invalid = [row[:] for row in rows]
+            invalid[index][field] = value
+            with self.assertRaises(ValueError):
+                check(invalid)
+
     @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "POSIX shell required")
     def test_health_report_recognizes_only_verified_ram_layouts(self):
         src = read(MOBILE / "check-ram-health.sh")
