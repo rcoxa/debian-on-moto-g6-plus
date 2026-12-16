@@ -55,9 +55,9 @@ Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 
 | Networking | Wi-Fi reconnected in 4, 4 and 6 seconds after loading the profile. DHCP, DNS and HTTPS worked | Reuses one existing WPA-PSK profile on the phone. New profiles disappear on reboot |
 | Time | Two boots corrected a months-old date over Wi-Fi using `systemd-timesyncd` alone | An internet connection and reachable NTP server are needed |
 | Desktop apps | Web, Text Editor, Files and Calculator opened windows. Web ran JavaScript and drew a test frame | Web uses an app-specific rendering workaround. Most other apps await interactive testing |
-| Development | USB networking, SSH and the systemd watchdog worked with two CPU cores online | Other cores, power management and suspend need validation |
-| Audio | The updated Mobile build played two silent stereo streams through the wired headphone PCM with Wi-Fi, NTP and Phosh running | Audible output, headset detection, speaker and microphone remain unverified |
-| Sensors | Five types delivered samples through Qualcomm SMGR. The Debian sensor proxy detected the IIO accelerometer and 12 buffered scans passed validation | Two earlier tests crashed the ADSP. Screen rotation and sustained operation remain unverified |
+| Development | SSH over USB and Wi-Fi reached the same temporary boot. The systemd watchdog ran with two CPU cores online | Other cores, power management and suspend need validation |
+| Audio | After the [Slim2 fix](docs/peripherals.md#diagnosing-silent-playback), two silent streams powered both channels through the headphone path. All ten checked stages turned off again at idle | Audible output through the jack still needs a listening test. Jack detection, built-in speaker and microphone remain unverified |
+| Sensors | Five types delivered samples through Qualcomm SMGR. The desktop detected the accelerometer and a screen turn was visible once | Turning the phone was followed by display loss and unexpected restarts. Keep automatic rotation disabled |
 | Bluetooth | BlueZ and its D-Bus interface ran. The kernel answered an HCI management query | Zero controllers. Physical UART disabled. Firmware loading and pairing remain unverified |
 | Camera | CAMSS enumerated 19 entities. Six video nodes answered V4L2 capability and format queries | Zero connected image sensors. No capture |
 | Other hardware | Battery telemetry and read-only microSD detection worked | GPS and cellular service remain incomplete |

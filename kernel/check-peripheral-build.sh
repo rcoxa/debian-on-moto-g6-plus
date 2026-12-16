@@ -14,13 +14,14 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/evert-drivers.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
 cp -- "$here/import-evert-slim-ngd-teardown.py" "$here/import-evert-sns-layout.py" "$here/peripheral-compile.config" .
-cp -- "$here/import-evert-smgr-accel.py" .
+cp -- "$here/import-evert-smgr-accel.py" "$here/import-evert-slim2-playback.py" .
 export KBUILD_BUILD_USER=builder KBUILD_BUILD_HOST=evert
 mkdir source objects
 tar --strip-components=1 --no-same-owner -xzf "$archive" -C source
 printf '%s\n' 0118400a8373373d698f86f4a123f190d423a7ca >source/.evert-commit
 python3 -B import-evert-slim-ngd-teardown.py source --manager-remove --check > audio-patch.log
 python3 -B import-evert-slim-ngd-teardown.py source --manager-remove >> audio-patch.log
+python3 -B import-evert-slim2-playback.py source >> audio-patch.log
 registry=source/drivers/soc/qcom/qcom_sns_reg.c
 python3 -B import-evert-sns-layout.py "$registry" --output review-registry.c
 cp -- review-registry.c "$registry"
@@ -43,7 +44,7 @@ targets=(
   drivers/iio/common/qcom_smgr/ drivers/iio/accel/qcom_smgr_accel.o
   drivers/iio/gyro/qcom_smgr_gyro.o drivers/iio/magnetometer/qcom_smgr_mag.o
   drivers/iio/proximity/qcom_smgr_prox.o drivers/soc/qcom/qcom_sns_reg.o
-  sound/soc/codecs/cs35l35.o
+  sound/soc/codecs/cs35l35.o sound/soc/codecs/cs47l35.o
 )
 "${build[@]}" "${targets[@]}" >compile.log 2>&1 || { tail -n 16 compile.log >&2; exit 1; }
 objects=(
@@ -53,7 +54,7 @@ objects=(
   drivers/iio/common/qcom_smgr/qcom_smgr.o drivers/iio/accel/qcom_smgr_accel.o
   drivers/iio/gyro/qcom_smgr_gyro.o drivers/iio/magnetometer/qcom_smgr_mag.o
   drivers/iio/proximity/qcom_smgr_prox.o drivers/soc/qcom/qcom_sns_reg.o
-  sound/soc/codecs/cs35l35.o
+  sound/soc/codecs/cs35l35.o sound/soc/codecs/cs47l35.o
 )
 cd "$out"
 grep -aFq 'evert-ngd: remove commit' drivers/slimbus/qcom-ngd-ctrl.o

@@ -21,6 +21,25 @@ On a running lab system, `sh mobile/check-peripherals.sh` reports service states
 
 ## Wired headset playback
 
+### Diagnosing silent playback
+
+During a listening test the external speaker produced no audible tones. A later test used digital silence with the screen in portrait and no sensor registry session. The headset PCM advanced from 1,440 to 142,560 frames while all ten checked Dynamic Audio Power Management (DAPM) widgets stayed off. A second silent stream reproduced the break. The codec's `Slim2 Playback` widget had one input and no connected output. Both `SLIMRX5` and `SLIMRX6` had no connected input.
+
+The codec declares a maximum of two playback channels on Slim2. Linux checks the channel index against the stream's channel count in `dapm_update_dai_chan()`. Indices 4 and 5 fail that test for stereo. The [Slim2 playback change](../kernel/import-evert-slim2-playback.py) assigns indices 0 and 1 within the interface. It retains the physical receive ports, their enable bits, the capture path and the existing gain. The optional build check applies the change to a disposable copy of the pinned source.
+
+We booted the patched kernel in RAM with the same device tree, kernel configuration, root filesystem and gain. With the display locked in portrait, a three-second stereo stream of zeros advanced from 11,040 to 140,160 frames across 12 observations. A separate five-second stream confirmed that both receive ports had an input from Slim2 and the left and right headphone paths were active.
+
+| DAPM checks | Before playback | During playback | After the PCM closed |
+| --- | --- | --- | --- |
+| Original channel indices | 0 of 10 on | 0 of 10 on | 0 of 10 on |
+| Corrected channel indices | 0 of 10 on | 10 of 10 on | 0 of 10 on |
+
+PipeWire selected the headphone sink at 40% with mute off. The session recorded six successful SLIMbus starts and six matching removals, with no observed audio driver errors. All 12 health checks passed. Both USB and Wi-Fi responded in 137 paired samples before the controlled reboot. The observed storage write and discard counts stayed at zero and the boot partition digests matched after the installed OS returned.
+
+**Audibility is still unverified.** The installed OS indicated an empty jack before the test. In native Debian the accessory detection device had no bound driver and ALSA exposed no jack control. An active DAPM path cannot establish physical output. The next check needs a powered speaker at low volume. Keep headphones away from your ears during initial tests.
+
+### Earlier playback experiments
+
 The standard mobile image registers a Cirrus Logic CS47L35 card and two PCMs. PipeWire initially offers a dummy output. A temporary ALSA UCM profile and a WirePlumber rule disabling memory-mapped access exposed a wired headphone sink. The DSP then rejected `DEVICE_START` on `SLIMBUS_5_RX` with error `-22`. Detection alone was insufficient.
 
 The [experimental SLIMbus change](../kernel/import-evert-slim-ngd-teardown.py) asks the Qualcomm NGD manager to remove the channel and commit the reconfiguration on stream teardown. The change checks the Evert board and codec identity. Earlier A/B work showed that a generic close left the next PCM open failing. The comparison below used a separate RAM-boot kernel based on the earlier graphics test profile. It also differs from the mobile kernel in radio and watchdog setup.
@@ -67,9 +86,11 @@ The next build added the SMGR core and accelerometer options. The [accelerometer
 
 The Debian sensor proxy detected the accelerometer, enabled its buffer and reported `HasAccelerometer=true`. A batch of 12 scans had valid padding, increasing timestamps and plausible gravity. Another silent playback advanced the PCM from 2,400 to 142,560 frames. Phosh, Wi-Fi and NTP remained active with no observed ADSP crash or RCU stall 260 seconds after registry startup.
 
-**The orientation test did not pass.** The observations were consistent with a flat phone. None of 137 D-Bus queries over 100 seconds returned a defined orientation. The effect of a physical turn from upright to landscape still needs a hands-on check. Light and proximity remained unavailable through the desktop proxy.
+**Automatic rotation is unstable.** In the first test, none of 137 D-Bus queries over 100 seconds returned a defined orientation while the phone appeared to be flat. Light and proximity remained unavailable through the desktop proxy.
 
 The session returned a partial result because of this check. All 14 periodic health checks passed. The installed system returned and both boot partition digests matched the reference.
+
+During a later supervised test the interface visibly turned, then went black. The kernel logged eight display frame event queue overflows. A separate turn with Wi-Fi and USB monitoring also ended in a freeze. Both network paths stopped responding in the same polling round before the host recorded USB disconnection. The last kernel messages showed timeouts while adjusting GPU memory bandwidth. The two sessions ended in unexpected restarts. The trigger remains unresolved. Keep the display in portrait and avoid rotation tests.
 
 ## Bluetooth
 
@@ -93,4 +114,4 @@ The first transfer completed but the phone returned to fastboot before USB netwo
 
 ## Scope of the build check
 
-The [optional host check](build.md#6-optional-peripheral-build) validates 15 ARM64 objects covering SLIMbus, Q6 AFE, CS35L35, Qualcomm Bluetooth, CAMSS, OV5675, the sensor registry, SMGR and four IIO sensor drivers. It uses a fresh community kernel with a compile-only configuration. It does not reproduce the full device tree, lab kernel, user session, firmware or calibration. The speaker amplifier and camera sensors are never powered by the check.
+The [optional host check](build.md#6-optional-peripheral-build) validates 16 ARM64 objects covering SLIMbus, Q6 AFE, CS47L35, CS35L35, Qualcomm Bluetooth, CAMSS, OV5675, the sensor registry, SMGR and four IIO sensor drivers. It uses a fresh community kernel with a compile-only configuration. It does not reproduce the full device tree, lab kernel, user session, firmware or calibration. The speaker amplifier and camera sensors are never powered by the check.

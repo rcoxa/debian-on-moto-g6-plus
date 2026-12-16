@@ -113,7 +113,7 @@ On Debian, run this independent check from the repository root with the verified
 bash kernel/check-peripheral-build.sh "$archive"
 ```
 
-The [peripheral script](../kernel/check-peripheral-build.sh) applies the SLIMbus and sensor registry changes to a disposable copy, checks the [configuration](../kernel/peripheral-compile.config) and verifies 15 AArch64 objects. The [sensor checker](../kernel/import-evert-sns-layout.py) also uses the host C compiler for synthetic bounds and device selection tests. It requires an executable temporary directory. No calibration or phone is needed. The final line is `ARM64 object validation passed.` This check does not link or package a kernel. See [what the phone actually ran](peripherals.md) before interpreting this check. Do not use this fragment as a phone configuration.
+The [peripheral script](../kernel/check-peripheral-build.sh) applies the SLIMbus, [CS47L35 playback](../kernel/import-evert-slim2-playback.py) and sensor changes to a disposable copy, checks the [configuration](../kernel/peripheral-compile.config) and verifies 16 AArch64 objects. The [sensor checker](../kernel/import-evert-sns-layout.py) also uses the host C compiler for synthetic bounds and device selection tests. It requires an executable temporary directory. No calibration or phone is needed. The final line is `ARM64 object validation passed.` This check does not link or package a kernel. See [what the phone actually ran](peripherals.md) before interpreting this check. Do not use this fragment as a phone configuration.
 
 ## 7. Build the optional interface probe
 

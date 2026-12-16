@@ -109,14 +109,38 @@ class Snapshot(unittest.TestCase):
                     "QCOM_SNS_REG", "IIO_QCOM_SMGR", "SND_SOC_CS35L35"):
             self.assertIn(f"CONFIG_{opt}=y", options)
         objects = script.split("\nobjects=(\n", 1)[1].split("\n)", 1)[0].split()
-        self.assertEqual(len(set(objects)), 15)
+        self.assertEqual(len(set(objects)), 16)
+        self.assertIn("sound/soc/codecs/cs47l35.o", objects)
         self.assertTrue(all(item.endswith(".o") for item in objects))
         self.assertIn("drivers/slimbus/qcom-ngd-ctrl.o", objects)
         self.assertIn("drivers/media/platform/qcom/camss/camss.o", objects)
         self.assertIn("drivers/bluetooth/hci_qca.o", objects)
-        for script_name in ("import-evert-sns-layout.py", "import-evert-smgr-accel.py"):
+        for script_name in ("import-evert-sns-layout.py", "import-evert-smgr-accel.py",
+                            "import-evert-slim2-playback.py"):
             self.assertIn(script_name, script)
             self.assertTrue((KERNEL / script_name).is_file())
+
+    def test_slim2_channel_indices(self):
+        transform = runpy.run_path(str(KERNEL / "import-evert-slim2-playback.py"))["transform"]
+        fixture = """.name = "cs47l35-slim2",
+        .stream_name = "Slim2 Playback",
+        .channels_max = 2,
+        .capture = {
+        SND_SOC_DAPM_AIF_OUT("SLIMTX5", NULL, 4, TX_ENABLE, TX5_SHIFT, 0),
+        """
+        for rx in (5, 6):
+            fixture += f'''{{ "SLIMRX{rx}", NULL, "Slim2 Playback" }},
+SND_SOC_DAPM_AIF_IN("SLIMRX{rx}", NULL, {rx - 1},
+                    MADERA_SLIMBUS_RX_CHANNEL_ENABLE, MADERA_SLIMRX{rx}_ENA_SHIFT, 0),
+'''
+        expected = fixture.replace('"SLIMRX5", NULL, 4,', '"SLIMRX5", NULL, 0,')
+        expected = expected.replace('"SLIMRX6", NULL, 5,', '"SLIMRX6", NULL, 1,')
+        self.assertEqual(transform(fixture), expected)
+        for invalid in (expected, fixture * 2, fixture.replace("max = 2", "max = 4"),
+                        fixture.replace("SLIMRX5_ENA_SHIFT", "OTHER_SHIFT"),
+                        fixture.replace("Slim2 Playback", "Slim1 Playback")):
+            with self.assertRaises(ValueError):
+                transform(invalid)
 
     def test_sensor_bounds(self):
         layout = runpy.run_path(str(KERNEL / "import-evert-sns-layout.py"))
