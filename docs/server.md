@@ -165,11 +165,11 @@ The modem-off tests kept Wi-Fi offline on the Motorola kernel. A new offline tes
 
 #### Faster software display path
 
-A third temporary boot (RAM11) used the same CPU range. Across the last 216 ms of separate 432 ms pulses, hardware counters measured 2,208 and 1,826 MHz. Both groups returned to lower frequencies. Sustained performance with all eight CPUs busy remains untested.
+A third temporary boot (RAM11) used the same CPU range. Across the last 216 ms of separate 432 ms pulses, hardware counters measured 2,208 and 1,826 MHz. Both groups returned to lower frequencies. The later [load tests](#adreno-508-and-cpu-load-tests) measured how long the CPU groups held their clocks.
 
 The display bridge now duplicates each source pixel into a 2 by 2 block for the 540 by 1080 desktop. It can wake on touch input. The optimized path matched the reference in 28 synthetic cases. Between the first reading after 100 seconds and the final sample, accepted display updates increased from 5.47 per second on RAM10 to 7.46 on RAM11. These counts include repeated content. They do not measure game frame rates or touch latency. Calculator and Text Editor submitted Wayland buffers. Calculator reported a file-open warning on its first launch only.
 
-The Adreno 508 reported seven clock levels from 160 to 700 MHz. The session used Pixman. The graphics device remained restricted to the system, and the test root lacked the corresponding firmware. Hardware acceleration remains unverified. The battery rose from 97 to 98% with a net gain of 15.483 mAh. Two readings hit 401.5 mA under a 400 mA input request. The monitor reported a maximum of 474.3 mA before that request. All eight SSH logins and a continuous 220-second session succeeded. The phone rebooted on schedule with both boot slot digests unchanged.
+The Adreno 508 reported seven clock levels from 160 to 700 MHz. The session used Pixman. The graphics device remained restricted to the system, and the test root lacked the corresponding firmware. That session did not test hardware rendering. The battery rose from 97 to 98% with a net gain of 15.483 mAh. Two readings hit 401.5 mA under a 400 mA input request. The monitor reported a maximum of 474.3 mA before that request. All eight SSH logins and a continuous 220-second session succeeded. The phone rebooted on schedule with both boot slot digests unchanged.
 
 The [scaler](../mobile/display/evert-scale.h) and [reference test](../mobile/display/test-evert-scale.c) operate on synthetic buffers. To run the comparison from the repository root on a Linux build host with a C compiler, use the following commands. The result covers color order, vertical inversion, source and destination padding, and fallback sizes. Timings measure the host running this loop only.
 
@@ -182,6 +182,47 @@ The [scaler](../mobile/display/evert-scale.h) and [reference test](../mobile/dis
     "$d/check"
 )
 ```
+
+#### Adreno 508 and CPU load tests
+
+On 17 December 2026 three temporary sessions used Debian 13 with the Motorola kernel and the modem off. The Debian desktop used Pixman throughout. On the same board an **isolated client rendered with the Adreno 508** through KGSL, EGL and OpenGL ES 2.0. It used Bionic, the vendor graphics libraries and the allocator from this handset. A successful offscreen test does not accelerate Phoc or prove that a browser uses the GPU.
+
+The first client failed to initialize EGL. The next opened KGSL and could read the firmware, but EGL returned `EGL_BAD_ALLOC`. Adding the board-specific `gralloc.sdm660.so` module under the hardware library path with its dependencies allowed the third client to finish. It checked the renderer name, compared eight 64 by 64 RGBA patterns, compiled and linked shaders, drew a triangle and checked all 4,096 pixels again.
+
+The [graphics probe](../mobile/display/evert-a508.c) contains the rendering part of the test. It omits the private runtime setup. On an ARM64 cross-build host, set `BIONIC_LIB` to a local directory with compatible 64-bit Bionic libraries. This build command only produces the client.
+
+```sh
+aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -std=gnu11 -nostdlib \
+  -fno-stack-protector -fPIE -pie -fno-builtin \
+  -Wl,--allow-shlib-undefined,-e,_start,--dynamic-linker=/apex/com.android.runtime/bin/linker64 \
+  -s -o evert-a508 mobile/display/evert-a508.c \
+  "${BIONIC_LIB:?}/libc.so" "${BIONIC_LIB:?}/libdl.so"
+```
+
+It requires an isolated, unprivileged Android-compatible runtime, read-only board firmware under `/fw`, access to KGSL and ION, the matching allocator and the vendor EGL and GLES libraries. It prints `K` after opening KGSL, `A` after checking the renderer, one `P` per verified pattern and `S` after shader verification. Require all markers and exit status zero. Avoid granting device access to every process. The repository includes no proprietary binaries or device configuration.
+
+Each CPU worker ran the same integer loop pinned to one core. The table reports completed one-second intervals and average active clock rates from hardware cycle counters. A guard stopped work at a sampled SoC temperature of 44.3 °C. This is a conservative test threshold. It does not establish the silicon's thermal limit.
+
+| Active cores | Complete seconds | Mean active clock | Hottest SoC sample | Result |
+| --- | ---: | --- | ---: | --- |
+| One per group | 59 | 2,205 and 1,841 MHz | 43.4 °C | Completed |
+| Two from the faster group | 19 | 2,201 and 2,200 MHz | 44.3 °C | Guard stopped work |
+| Two per group | 3 | 2,152–2,153 and 1,798–1,799 MHz | 44.6 °C | Guard stopped work |
+| All eight | 1 | 2,060–2,073 and 1,749–1,771 MHz | 44.6 °C | Guard stopped work |
+
+The measurements do not establish a continuous all-core operating point. The battery was full. One boot sampled 501.7 mA at the USB input before the 400 mA request took effect. That request does not guarantee an instantaneous current ceiling. In each session a continuous USB SSH connection delivered 45 samples over approximately 220 seconds.
+
+#### DSP, modem and Wi-Fi
+
+These separate tests kept lower CPU limits and the 400 mA USB input request. Each ran entirely in volatile memory with storage drivers excluded. The lab used local vendor components, fresh temporary credentials and private in-memory copies of the radio state. No files from a device are included here.
+
+- **RAM15** reached the next modem file request after the point where two earlier runs had panicked. Testing access after the storage service changed identity exposed missing permissions on two resources, the Bionic property directory and a compressed vendor file. Both became readable under a narrow access policy. The modem remained online for 238.6 seconds through the final reading. A later modem write went to a volatile copy. Wi-Fi received no firmware service.
+- **RAM16** allowed the file transfer service and the system process inside the isolated runtime to read the required board firmware. The WLAN firmware service appeared over QMI. The shared-memory and firmware-ready indications never arrived. The modem stayed online for 239.1 seconds through the final reading.
+- **RAM17** introduced board properties and ran the connectivity daemon under the system account and its network groups. The daemon exited. The supervisor detected only three of the four required services and left both subsystems offline.
+- **RAM18** added the connectivity daemon's network administration capability. It still exited before radio activation, this time with an abort signal after an access error. The test kept the device storage and both radio subsystems offline.
+- **RAM19** provided separate Binder device nodes inside the private runtime. The connectivity daemon could open them under its restricted identity and stayed alive. A message about waiting for the service manager on vendor Binder appeared in all four snapshots, before and after modem startup. The modem came online and the driver connected to the Wi-Fi firmware service over QMI. Neither the shared-memory indication nor the firmware-ready indication arrived. The wait for `wlan0` timed out. USB SSH delivered all 45 samples over 220 seconds.
+
+The next Wi-Fi test needs to check the vendor service manager and peripheral manager dependencies before enabling the radio. Reaching the modem's online state only confirms subsystem startup. Cellular registration, mobile data, calls and messages remain untested. Keep permanent installation on hold.
 
 #### Check net battery gain during a workload
 
