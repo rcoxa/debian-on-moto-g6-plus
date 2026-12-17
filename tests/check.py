@@ -59,6 +59,28 @@ class Snapshot(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(rows[:-1] + [[62000, 1, 1, -180000, 3005000, 300, 1, 1]])
 
+    def test_net_gain_accounts_for_discharge_and_rejects_counter_jumps(self):
+        checks = runpy.run_path(str(MOBILE / "check-charge-tail.py"))
+        rows = [[i * 2000, 1, 1, -180000, 3000000 + 100 * i, 300, 1, 1]
+                for i in range(32)]
+        rows[9][3] = 180000
+        for row in rows[9:]:
+            row[4] -= 200
+        self.assertEqual(checks["check_net"](rows), (62000, 2900, 2900.0, 1, 1))
+        with self.assertRaises(ValueError):
+            checks["check_interval"](rows)
+        for index, field, value in ((11, 4, 3010000), (31, 4, 3003500), (10, 1, 0),
+                                    (3, 7, 0), (4, 6, 0), (1, 0, 0), (8, 5, 375)):
+            bad = [r[:] for r in rows]
+            bad[index][field] = value
+            with self.assertRaises(ValueError):
+                checks["check_net"](bad)
+        with self.assertRaises(ValueError):
+            checks["check_net"](rows[:30])
+        with self.assertRaises(ValueError):
+            checks["check_net"]([[r[0], 1, 1, 180000, 3000000 - 100 * i, 300, 1, 1]
+                                 for i, r in enumerate(rows)])
+
     def test_charge_tail_excludes_gauge_reset_and_rejects_invalid_samples(self):
         check = runpy.run_path(str(MOBILE / "check-charge-tail.py"))["check"]
         rows = [[i * 2000, 1, 1, -180000, 3000000 + 100 * i, 300, 1, 1]

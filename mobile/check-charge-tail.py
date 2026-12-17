@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Offline end-of-charge check for Evert's Motorola kernel. Input is an anonymous CSV."""
+"""Offline charge checks for Evert's Motorola kernel. Input is an anonymous CSV."""
 
 import csv
 import sys
@@ -42,6 +42,22 @@ def check_interval(rows):
     return gain_during(rows)
 
 
+def check_net(rows):
+    """Include transient loads while the charger stays enabled throughout."""
+    validate(rows)
+    if rows[-1][0] - rows[0][0] < 60000 or not all(row[1] for row in rows):
+        raise ValueError("need one minute with charging enabled throughout")
+    drops = 0
+    for a, b in zip(rows, rows[1:]):
+        delta = b[4] - a[4]
+        # Same 3 A magnitude bound as validate(), plus one unit of rounding.
+        if abs(delta) > 3000000 * (b[0] - a[0]) / 3600000 + 1:
+            raise ValueError("counter jump")
+        drops += int(delta < 0)
+    duration, gain, integrated = gain_during(rows)
+    return duration, gain, integrated, sum(row[3] > 0 for row in rows), drops
+
+
 def check(rows):
     """Use only the uninterrupted charging interval before the gauge resets."""
     validate(rows)
@@ -56,11 +72,16 @@ def check(rows):
     return *gain_during(before), after[0][0]
 
 
-def main(stream, interval=False):
+def main(stream, interval=False, net=False):
     reader = csv.reader(stream)
     if next(reader, None) != FIELDS:
         raise ValueError("unexpected header")
     rows = [list(map(int, row)) for row in reader]
+    if net:
+        duration, gain, integrated, discharging, drops = check_net(rows)
+        print(f"window_ms={duration} counter_uah={gain} integrated_uah={integrated:.2f} "
+              f"discharge_samples={discharging} counter_drops={drops}")
+        return
     if interval:
         duration, gain, integrated = check_interval(rows)
         print(f"charging_ms={duration} counter_uah={gain} integrated_uah={integrated:.2f}")
@@ -71,8 +92,8 @@ def main(stream, interval=False):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] not in ([], ["--interval"]):
-            sys.exit("Usage: check-charge-tail.py [--interval] < samples.csv")
-        main(sys.stdin, interval=bool(sys.argv[1:]))
+        if sys.argv[1:] not in ([], ["--interval"], ["--net"]):
+            sys.exit("Usage: check-charge-tail.py [--interval | --net] < samples.csv")
+        main(sys.stdin, interval=sys.argv[1:] == ["--interval"], net=sys.argv[1:] == ["--net"])
     except (ValueError, csv.Error):
         sys.exit("Inconclusive. Check the sampling interval, signs, state and units.")

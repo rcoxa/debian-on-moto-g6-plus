@@ -134,11 +134,58 @@ On 16 December 2026 we repeated the Motorola kernel test twice on the same XT192
 | Battery / charger sensor peaks | 31.0 / 39.1 °C | 32.0 / 39.5 °C |
 | Nonuniform frames out of 1,848 panel updates | 1,826 | 1,824 |
 
-Each run produced 187 samples about two seconds apart. The monitor applied a lower USB input request through the Motorola driver after three valid health checks, around 7.8 seconds into the boot. The first two readings predate the request. The last reading above 500 mA in the first run occurred at 38.3 seconds. Instantaneous readings can differ from the driver's settled setting. Neither trace covers the first seconds of power-up or peaks between samples. No external meter was used. The gauge stayed at 100% and the charger reached Full in both runs. The earlier 92–94% gain was measured under different input conditions. Charging at a lower state of charge with these limits still needs testing.
+Each run produced 187 samples about two seconds apart. The monitor applied a lower USB input request through the Motorola driver after three valid health checks, around 7.8 seconds into the boot. The first two readings predate the request. The last reading above 500 mA in the first run occurred at 38.3 seconds. Instantaneous readings can differ from the driver's settled setting. Neither trace covers the first seconds of power-up or peaks between samples. No external meter was used. The gauge stayed at 100% and the charger reached Full in both runs. The earlier 92–94% gain was measured under different input conditions. The next section covers two later partial-charge tests.
 
 Each run passed eight independent key-based USB logins and a separate continuous session of about 220 seconds. That session checked the same boot and the same Phosh, Phoc and display bridge processes 45 times. GNOME Calculator and Text Editor both submitted Wayland buffers. The first Calculator launch emitted a file-open warning. On the second run the warning disappeared on reopening. Frame counters do not confirm that the screen looked correct or responded to touch. Both runs finished all 12 CPU policy phases and rebooted on schedule. The installed system came back with matching boot slot digests.
 
 The second run recorded all 187 ICNSS snapshots. The platform driver registered, but no WLAN firmware service arrived, no firmware-ready event fired and no wireless interface appeared. On the installed Droidian system the sole route to that firmware service used the modem transport. The registration and firmware-ready events both completed there. This locates the failure before Wi-Fi authentication. The result applies to this kernel and firmware combination. The separate Linux 7.3.6 Wi-Fi result still stands.
+
+#### Partial charge and CPU performance
+
+Two further USB boots started with the gauge below full. The same 400 mA request remained active after three health checks. In the second test the monitor shortened the delays between the first checks, while retaining the same eligibility checks and stop conditions.
+
+| Measurement | RAM9 | RAM10 |
+| --- | ---: | ---: |
+| Gauge during observation | 92 to 93% | 94 to 94% |
+| Time of first sample with the request | 7.787 s | 4.999 s |
+| Input peak before the request | 887.4 mA | 474.3 mA |
+| Input peak after the request | 397.0 mA | 392.4 mA |
+| Time under the request | 375.579 s | 379.560 s |
+| Net increase in battery charge | 15.469 mAh | 15.340 mAh |
+| Signed current integral | 15.383 mAh | 14.949 mAh |
+| Battery and charger temperature peaks | 32 and 40 °C | 33 and 40 °C |
+
+The first boot exceeded 500 mA once before the request. The second stayed below 500 mA at every sample. The initial seconds and the gaps between readings remain unobserved. Neither run establishes a guaranteed current ceiling or continuous operation on a PC port.
+
+The second boot briefly drew from the battery when the desktop came up. The counter fell by 1 µAh during that interval. Its subsequent gain illustrates why a whole percentage is a poor measure over six minutes. From 100 seconds onward both traces passed the uninterrupted charging check. Each run also completed eight SSH logins, a continuous 220-second session, 1,856 accepted panel updates and the scheduled return with both boot slots unchanged.
+
+The second run restored the standard dynamic CPU range after the initial checks. The two groups reached driver targets of 2.208 and 1.8432 GHz and scaled back down. Hardware counters averaged 1,759 and 1,523 MHz across separate short pulses, including the ramp. A single-thread copy test used nine 16 MiB copies per batch. The medians across three batches were 1,479 and 1,497 MiB/s for RAM9 and RAM10. These results overlap. Peak DRAM bandwidth remains unmeasured.
+
+The modem-off tests kept Wi-Fi offline on the Motorola kernel. A new offline test reproduced a possible cause of the earlier modem crash. When the simulated service dropped privileges, it lost read access to a compressed file that a privileged preflight had successfully opened. Granting read access only to the service identity and directory search permission fixed the fixture and kept other processes out. The actual modem error is still unconfirmed.
+
+#### Faster software display path
+
+A third temporary boot (RAM11) used the same CPU range. Across the last 216 ms of separate 432 ms pulses, hardware counters measured 2,208 and 1,826 MHz. Both groups returned to lower frequencies. Sustained performance with all eight CPUs busy remains untested.
+
+The display bridge now duplicates each source pixel into a 2 by 2 block for the 540 by 1080 desktop. It can wake on touch input. The optimized path matched the reference in 28 synthetic cases. Between the first reading after 100 seconds and the final sample, accepted display updates increased from 5.47 per second on RAM10 to 7.46 on RAM11. These counts include repeated content. They do not measure game frame rates or touch latency. Calculator and Text Editor submitted Wayland buffers. Calculator reported a file-open warning on its first launch only.
+
+The Adreno 508 reported seven clock levels from 160 to 700 MHz. The session used Pixman. The graphics device remained restricted to the system, and the test root lacked the corresponding firmware. Hardware acceleration remains unverified. The battery rose from 97 to 98% with a net gain of 15.483 mAh. Two readings hit 401.5 mA under a 400 mA input request. The monitor reported a maximum of 474.3 mA before that request. All eight SSH logins and a continuous 220-second session succeeded. The phone rebooted on schedule with both boot slot digests unchanged.
+
+The [scaler](../mobile/display/evert-scale.h) and [reference test](../mobile/display/test-evert-scale.c) operate on synthetic buffers. To run the comparison from the repository root on a Linux build host with a C compiler, use the following commands. The result covers color order, vertical inversion, source and destination padding, and fallback sizes. Timings measure the host running this loop only.
+
+```sh
+(
+    set -eu
+    d=$(mktemp -d)
+    trap 'rm -f -- "$d/check" && rmdir -- "$d"' EXIT
+    cc -std=gnu11 -O3 -Wall -Wextra -Werror mobile/display/test-evert-scale.c -o "$d/check"
+    "$d/check"
+)
+```
+
+#### Check net battery gain during a workload
+
+Use `python3 mobile/check-charge-tail.py --net < samples.csv` with the battery fields below. Include every consecutive sample over the selected window, including any brief discharge. The checker requires at least one minute with the charger enabled, valid health and USB readings, a positive net gain and agreement within four percent between the counter and the signed current integral. It rejects counter jumps beyond the existing 3 A test bound plus one unit of rounding. It reports the number of positive battery-current samples and decreases in the counter. The stricter `--interval` check still rejects either event.
 
 #### Check an anonymous USB input recording
 

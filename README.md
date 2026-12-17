@@ -50,6 +50,8 @@ On **16 December 2026** the [full Debian root](docs/server.md#full-debian-root) 
 
 Two subsequent [desktop tests with the modem off](docs/server.md#desktop-and-usb-input-with-the-modem-off) each ran for just over six minutes. Both completed the planned return with unchanged boot slots. USB SSH worked throughout the observation windows. Wi-Fi remains unavailable in this configuration. A 500 mA input request still allowed higher sensor readings during startup. A 400 mA request kept all recorded samples below 500 mA in one full-battery trial. Permanent installation remains untested.
 
+[Partial-charge testing](docs/server.md#partial-charge-and-cpu-performance) confirmed net battery gain with a 400 mA USB input request. One boot briefly exceeded 500 mA before the request took effect. Starting the checks earlier kept all samples below 500 mA in two further trials. [Both CPU groups scaled to their stock targets](docs/server.md#faster-software-display-path) and the software display bridge delivered more updates. GPU acceleration, Wi-Fi on this kernel and unattended long-term operation remain open.
+
 Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 and Phoc 0.46.0. The project uses a [community Linux tree](https://github.com/sdm660-mainline/linux/commit/0118400a8373373d698f86f4a123f190d423a7ca) with additional device patches.
 
 | Area | Evidence | Current limit |
