@@ -222,7 +222,18 @@ These separate tests kept lower CPU limits and the 400 mA USB input request. Eac
 - **RAM18** added the connectivity daemon's network administration capability. It still exited before radio activation, this time with an abort signal after an access error. The test kept the device storage and both radio subsystems offline.
 - **RAM19** provided separate Binder device nodes inside the private runtime. The connectivity daemon could open them under its restricted identity and stayed alive. A message about waiting for the service manager on vendor Binder appeared in all four snapshots, before and after modem startup. The modem came online and the driver connected to the Wi-Fi firmware service over QMI. Neither the shared-memory indication nor the firmware-ready indication arrived. The wait for `wlan0` timed out. USB SSH delivered all 45 samples over 220 seconds.
 
-The next Wi-Fi test needs to check the vendor service manager and peripheral manager dependencies before enabling the radio. Reaching the modem's online state only confirms subsystem startup. Cellular registration, mobile data, calls and messages remain untested. Keep permanent installation on hold.
+#### Wi-Fi on the Motorola kernel
+
+On 17 December 2026, **RAM23 connected to Wi-Fi and accepted SSH over both Wi-Fi and USB** on the tested XT1926-8. The temporary Debian root used the rebuilt Motorola kernel. The build host supplied the root filesystem and private, per-device inputs. The boot partitions matched their pre-test state after the phone returned to its installed system.
+
+The sequence matters for reproducing the result.
+
+1. RAM20 and RAM21 reached the WLAN firmware service. The vendor service manager aborted while opening the SELinux status interface.
+2. RAM22 made the kernel status available to the isolated service and protected the controls. The vendor Binder manager and the connectivity daemon established contact. The WLAN firmware reported ready. Driver initialization then returned `-EINVAL`.
+3. A relative symlink to `wlan/qca_cld/WCNSS_qcom_cfg.ini` crossed the boundary of the firmware bind mount. RAM23 placed a regular copy in volatile memory and checked the bytes from the initial root, Debian and the vendor runtime. File access was observed, the driver initialized and the wireless interface appeared. The peripheral manager was left out of the activation sequence.
+4. The phone acquired an IPv4 lease by 167 seconds. The monitor saw the configured state for the remaining 216 seconds. Three independent SSH checks reached the same boot over both links. A separate continuous USB connection produced 45 samples over 220 seconds. The initial DHCP hook left DNS unconfigured and the phone clock had no time source.
+
+The modem reached its online state. Cellular registration, mobile data, calls and messages remain untested. The short test did not cover roaming, renewal after lease expiry, suspend or recovery from lost coverage. The lab setup still needs private vendor files from the test device. Keep a working recovery system.
 
 #### Check net battery gain during a workload
 
