@@ -235,6 +235,18 @@ The sequence matters for reproducing the result.
 
 The modem reached its online state. Cellular registration, mobile data, calls and messages remain untested. The short test did not cover roaming, renewal after lease expiry, suspend or recovery from lost coverage. The lab setup still needs private vendor files from the test device. Keep a working recovery system.
 
+#### Desktop and network in the same boot
+
+RAM24 stopped during service startup. A host test reproduced the descriptor failure with standard streams closed. RAM25 recovered the desktop and USB SSH. The battery temperature check prevented a radio start. RAM26 delayed the single radio attempt and left the thermal limits in place.
+
+In RAM26 the phone joined Wi-Fi automatically, obtained DNS settings through DHCP and returned two HTTPS 200 responses with certificate verification enabled. The phone first received time from the synchronized build host over the authenticated USB link. An SSH session over Wi-Fi delivered 18 samples in 85 seconds. A separate USB session delivered 45 samples in 220 seconds. Neither test covered a full day or a suspend cycle.
+
+For the display experiment, Phoc composed the desktop with Pixman. A separate Adreno 508 client scaled the live Phosh output from 540 × 1080 to 1080 × 2160. The bridge compared GPU output with a CPU reference before copying each frame. The worker finished 48 frames. The bridge counter showed 47 copies at the instant it was sampled. The incomplete acknowledgment kept the CPU load test disabled. No speedup or browser acceleration has been established.
+
+RAM27 moved the acknowledgment after the framebuffer driver accepted the update. **All 48 live desktop frames matched the CPU reference and received an acknowledgment.** The longest measured response was 58.8 ms before copying to the framebuffer. The CPU reference ran in parallel throughout the comparison. This was a correctness check. Phoc still used Pixman, and the experimental GPU stage ended after the sample.
+
+In the same boot the wireless SSH session returned 20 samples in 95 seconds and the USB session returned 45 in 220 seconds. The phone completed DNS lookups and HTTPS certificate checks over Wi-Fi. One worker on each CPU group reached 2,208 and 1,843 MHz for the second complete interval. After 2.74 seconds a SoC sensor reached 44.6 °C and the workload guard stopped the workers. The battery was at 33 °C. The desktop and wireless SSH remained available. The earlier 59-second test had the modem off. **Sustained peak performance with Wi-Fi remains unproven.**
+
 #### Check net battery gain during a workload
 
 Use `python3 mobile/check-charge-tail.py --net < samples.csv` with the battery fields below. Include every consecutive sample over the selected window, including any brief discharge. The checker requires at least one minute with the charger enabled, valid health and USB readings, a positive net gain and agreement within four percent between the counter and the signed current integral. It rejects counter jumps beyond the existing 3 A test bound plus one unit of rounding. It reports the number of positive battery-current samples and decreases in the counter. The stricter `--interval` check still rejects either event.

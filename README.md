@@ -52,7 +52,7 @@ Two subsequent [desktop tests with the modem off](docs/server.md#desktop-and-usb
 
 [Partial-charge testing](docs/server.md#partial-charge-and-cpu-performance) confirmed net battery gain with a 400 mA USB input request. One boot briefly exceeded 500 mA before the request took effect. Starting the checks earlier kept all samples below 500 mA in two further trials. [Both CPU groups scaled to their stock targets](docs/server.md#faster-software-display-path) and the software display bridge delivered more updates.
 
-**17 December 2026.** On the rebuilt Motorola kernel, [Wi-Fi connected automatically and SSH worked over Wi-Fi and USB](docs/server.md#wi-fi-on-the-motorola-kernel). The [Adreno 508 rendered offscreen](docs/server.md#adreno-508-and-cpu-load-tests). One CPU per group ran near its stock maximum for 59 seconds. The thermal guard interrupted heavier loads. Cellular data and long-term stability remain unverified. Keep the tests temporary.
+**17 December 2026.** The [Motorola kernel tests](docs/server.md#desktop-and-network-in-the-same-boot) combined automatic Wi-Fi, DNS, HTTPS, time sync and SSH over Wi-Fi and USB. The Adreno 508 scaled 48 live Phosh frames that matched the CPU reference. Phoc still used Pixman for composition. A thermal check stopped a two-core load after 2.74 seconds with Wi-Fi active. Cellular data and long-term stability remain unverified. Keep the tests temporary.
 
 Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 and Phoc 0.46.0. The project uses a [community Linux tree](https://github.com/sdm660-mainline/linux/commit/0118400a8373373d698f86f4a123f190d423a7ca) with additional device patches.
 
