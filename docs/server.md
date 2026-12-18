@@ -251,6 +251,35 @@ RAM28 ran a lighter workload on one core with the same desktop and wireless serv
 
 All 48 display updates passed the same comparison in RAM28. The CPU reference took 10.36 ms per frame on average. The GPU path took 26.01 ms through readback, including synchronization with the reference. The final copy to the framebuffer took another 6.29 ms. Keeping Pixman as the default avoids the extra transfer. Measuring full GPU composition will require a different display path.
 
+#### Composing a Phosh scene on the Adreno 508
+
+On 18 December 2026, RAM33 completed a sample of **48 composite frames** on the XT1926-8. The test used a rebuilt Motorola kernel and six Phosh textures. The GPU composed a 540 × 1080 image. The CPU still handled staging, comparison, scaling and the framebuffer copy. A successful presentation required a matching Wayland readback and an accepted framebuffer pan. This measures software acknowledgement. It cannot measure the instant a pixel changed on the glass.
+
+The previous run, RAM32, fell back to Pixman on frame 40 after 91.74 ms. RAM33 kept a private Pixman reference. Reuse required an exact match of the drawing commands and visible texture bytes. All 48 frames reused the unchanged background and passed a full RGB comparison. The largest difference was two levels per channel against a tolerance of three.
+
+The mean preparation time was 32.22 ms. GPU submission and readback averaged 12.94 ms. The decision took at most 30.67 ms from submission through validation and copy. The 80 ms deadline applies to that decision. The longest interval from the start of preparation to the display driver's acknowledgement was 82.02 ms. The timed sample ended after 48 frames and the desktop continued with Pixman.
+
+RAM34 checked motion by adding a 16 × 16 test square over the same six live layers. The display bridge verified all 47 marker positions and a final frame without the marker. Each frame matched the CPU reference within two levels per RGB channel. The decision peaked at 30.88 ms. End-to-end acknowledgement took 76.67 ms on average and up to 82.07 ms. The underlying textures remained unchanged. Application redraws, video playback and continuous GPU acceleration still need testing.
+
+Both temporary boots completed a one-minute single-core workload with the desktop, wireless networking and SSH active. The GPU sample finished before the workload began. Each boot provided 45 authenticated USB samples over 220 seconds and 21 wireless samples over 100 seconds. Both sessions passed DNS and HTTPS checks and adjusted the clock. Both boot partitions matched their pre-test state on return.
+
+| Run | Requested duty | Worker CPU time | Mean active frequency | Peak SoC | Peak battery | Peak charger |
+| --- | --- | --- | --- | --- | --- | --- |
+| RAM33 | 25% | 15.29 s | 836 MHz | 31.2 °C | 25 °C | 30.9 °C |
+| RAM34 | 40% | 24.07 s | 834 MHz | 34.1 °C | 27 °C | 35.5 °C |
+
+Peaks in the table cover the workload interval. Frequency is the mean of 60 one-second hardware counter estimates while the worker was scheduled. Both runs requested a 400 mA USB input limit and began with a full battery. The gauge stayed at 100% while the charge counter fell slightly during each workload. A partial-charge test with this software, a longer thermal run and testing with changing application textures are still required. Earlier trials with a warmer device crossed the workload stop threshold even at low load. Keep the thermal guards enabled.
+
+#### Checking a composition timing sample offline
+
+Run `python3 mobile/display/check-scene.py < timings.csv` with this header and exactly 48 numeric rows in sequence.
+
+```csv
+seq,hit,pack_us,pack_cpu_us,issue_us,read_us,ref_us,ref_cpu_us,wait_us,wait_cpu_us,compare_us,copy_us,panel_us,status,ready_us
+```
+
+Number frames from 1. Use 1 for a reference hit and 0 for a fresh reference. A successful frame has status 1. All durations are in microseconds. The CPU columns are thread time. GPU work and reference rendering can overlap inside the wait interval. Both `ready_us` and `panel_us` start at the beginning of preparation. The checker subtracts `pack_us` from `ready_us` to test the decision deadline. It validates timing consistency only. It has no access to pixels, device logs or hardware. Keep recordings private.
+
 #### Check net battery gain during a workload
 
 Use `python3 mobile/check-charge-tail.py --net < samples.csv` with the battery fields below. Include every consecutive sample over the selected window, including any brief discharge. The checker requires at least one minute with the charger enabled, valid health and USB readings, a positive net gain and agreement within four percent between the counter and the signed current integral. It rejects counter jumps beyond the existing 3 A test bound plus one unit of rounding. It reports the number of positive battery-current samples and decreases in the counter. The stricter `--interval` check still rejects either event.

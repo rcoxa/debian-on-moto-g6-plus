@@ -22,6 +22,34 @@ def read(path):
 
 
 class Snapshot(unittest.TestCase):
+    def test_composition_timing_and_decision_budget(self):
+        analyze = runpy.run_path(str(MOBILE / "display" / "check-scene.py"))["analyze"]
+        row = [1, 1, 28000, 26000, 300, 11500, 0, 0, 12600, 410,
+               6200, 1700, 89000, 1, 49000]
+        rows = [[n] + row[1:] for n in range(1, 49)]
+        rows[2][1], rows[2][6], rows[2][7] = 0, 10000, 9000
+        data = analyze(rows)
+        self.assertEqual(data["reference_hits"], 47)
+        self.assertEqual(data["gpu_mean_us"], 11800)
+        self.assertEqual(data["decision_max_us"], 21000)
+        self.assertEqual(data["panel_max_us"], 89000)
+        for bad in [rows[1:], rows + [row], rows[::-1], [row[:-1]] + rows[1:]]:
+            with self.assertRaises(ValueError):
+                analyze(bad)
+        for k, value in [(0, 2), (1, 0), (2, -1), (3, True), (4, 13000), (5, 0),
+                         (6, 1), (7, 1), (8, 11799), (9, 2000000), (10, 0),
+                         (11, 0), (12, 48999), (13, 2), (14, 48499)]:
+            bad = row.copy()
+            bad[k] = value
+            with self.subTest(field=k), self.assertRaises(ValueError):
+                analyze([bad] + rows[1:])
+        late = row.copy()
+        late[12] = late[14] = late[2] + 80001
+        with self.assertRaises(ValueError):
+            analyze([late] + rows[1:])
+        late[14] -= 1
+        self.assertEqual(analyze([late] + rows[1:])["decision_max_us"], 80000)
+
     def test_usb_distinguishes_startup_settled_limits_and_sensor_peaks(self):
         analyze = runpy.run_path(str(MOBILE / "check-usb-input.py"))["analyze"]
         rows = [[0, 0, 500000, 500000]]
