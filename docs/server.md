@@ -384,6 +384,24 @@ Use `python3 mobile/check-worker.py < worker.csv` with the header `second,active
 
 `mean_active_mhz` weights each interval equally. `longest_2208_run` counts adjacent intervals whose rounded active frequency equals 2,208 MHz. A frequency sample covers only time scheduled on the CPU. `slowest_10s_batches` reports the smallest sum across all ten-row windows. Compare batch totals only for identical work on the same core. One batch here is 32,000 dependent unsigned multiply-add updates in a volatile loop. The checker cannot establish the origin of counters, thermal safety or the speed of other applications.
 
+#### Comparing CPU and graphics in the same ten seconds
+
+Run `python3 mobile/check-worker.py --paired < paired.csv` with the header `second,active_mhz,cpu_ms,batches,frames`. Supply the same 60 complete worker rows and count framebuffer acknowledgements in each nominal second. Keep only sessions where a single increasing stream covers the entire minute. For the measurements below, time zero is the first start signal to the worker. Count acknowledgements strictly after the start of a bin and through its end. This approximates the worker intervals. The signal and the first hardware counter read occur at slightly different times. The checker sees aggregate counts and cannot verify the alignment.
+
+| Trial | Frames in the minute | Fewest frames in 10 s | CPU batches in those 10 s | Fewest CPU batches in 10 s | Frames in those 10 s |
+|---|---:|---:|---:|---:|---:|
+| RAM45 | 540 | 88 | 27,829 | 27,106 | 91 |
+| RAM46 | 575 | 94 | 43,557 | 26,419 | 94 |
+| RAM47 | 743 | 121 | 17,679 | 17,420 | 122 |
+
+The tool scans all 51 overlapping windows and reports the first occurrence of each minimum. In RAM46 the slowest graphics window started at second 12 and the slowest CPU window started at second 33. The identical counts of 94 frames in those windows hide a large difference in CPU throughput.
+
+RAM49 repeated the 90 ms target after cooling. The charger sensor reached 40.9 °C about six seconds into CPU work. The guard stopped the scene after 394 acknowledged frames in 38.85 s. One more rendered frame lacked a display acknowledgement. Neither this run nor RAM48 supplies a full minute for comparison.
+
+RAM50 introduced a thermal controller with frame targets of 90, 105, 130 and 165 ms. Its graphics test required a working Wi-Fi connection at 245 s. The first sample with an assigned address began at 246.496 s. The launcher declined to start the scene and the CPU job. SSH over USB and Wi-Fi worked. All five GPU activity readings stayed at zero. The reported 370 MHz clock alone would have given a misleading impression of GPU use. The two temporary boots returned to the installed system with both boot images unchanged.
+
+RAM51 allows up to eight seconds for association and DHCP before running the same checks. The final deadline stays fixed. Replaying the RAM50 samples allowed the next check at 247 s. This verifies the timing logic offline. Frame rates and CPU throughput under adaptive pacing still need measurement on the handset.
+
 #### Checking a composition timing sample offline
 
 Run `python3 mobile/display/check-scene.py < timings.csv` with this header and exactly 48 numeric rows in sequence.

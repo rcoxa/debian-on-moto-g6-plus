@@ -9,6 +9,7 @@ import sys
 
 
 FIELDS = ["second", "active_mhz", "cpu_ms", "batches"]
+PAIRED_FIELDS = FIELDS + ["frames"]
 COUNT = 60
 STOCK_MHZ = 2208
 
@@ -39,18 +40,46 @@ def analyze(rows):
     }
 
 
+def paired(rows):
+    """Keep frame and CPU counts together when comparing ten-second windows."""
+    if len(rows) != COUNT or any(len(row) != len(PAIRED_FIELDS) for row in rows):
+        raise ValueError("expected a full paired minute")
+    frames = [r[4] for r in rows]
+    if any(type(v) is not int or not 0 <= v <= 120 for v in frames):
+        raise ValueError("invalid frame count")
+    if not 1 <= sum(frames) <= 1536:
+        raise ValueError("outside the scene capacity")
+    totals = analyze([r[:4] for r in rows])
+    windows = [(sum(frames[i:i+10]), sum(r[3] for r in rows[i:i+10]), i+1)
+               for i in range(COUNT - 9)]
+    # Use the first occurrence of each minimum. The other count must
+    # describe that very same window, even when its minimum lies elsewhere.
+    low_frames = min(windows, key=lambda w: w[0])
+    low_work = min(windows, key=lambda w: w[1])
+    totals.update(total_frames=sum(frames), last_40s_frames=sum(frames[-40:]),
+                  zero_frame_seconds=frames.count(0),
+                  slowest_10s_frames=low_frames[0], batches_in_slowest_frame_window=low_frames[1],
+                  slowest_frame_window_start=low_frames[2],
+                  frames_in_slowest_cpu_window=low_work[0], slowest_cpu_window_start=low_work[2])
+    return totals
+
+
 def main():
+    with_frames = sys.argv[1:] == ["--paired"]
+    header = PAIRED_FIELDS if with_frames else FIELDS
     try:
+        if sys.argv[1:] and not with_frames:
+            raise ValueError("unexpected option")
         reader = csv.reader(sys.stdin, strict=True)
-        if next(reader, None) != FIELDS:
+        if next(reader, None) != header:
             raise ValueError("invalid header")
         rows = []
         for fields in reader:
-            if (len(rows) >= COUNT or len(fields) != len(FIELDS) or
+            if (len(rows) >= COUNT or len(fields) != len(header) or
                     not all(re.fullmatch(r"[0-9]{1,5}", x) for x in fields)):
                 raise ValueError("unexpected fields")
             rows.append(list(map(int, fields)))
-        result = analyze(rows)
+        result = paired(rows) if with_frames else analyze(rows)
     except (ValueError, csv.Error, OSError):
         sys.exit("Rejected incomplete or inconsistent CPU sample.")
     for key, value in result.items():

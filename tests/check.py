@@ -91,6 +91,46 @@ class Snapshot(unittest.TestCase):
             with self.assertRaises(ValueError):
                 analyze(bad)
 
+    def test_paired_minima_stay_in_their_own_window(self):
+        paired = runpy.run_path(str(MOBILE / "check-worker.py"))["paired"]
+        rows = [[i, 1450, 605, 500 if i <= 10 else 1000, 0 if i > 50 else 12]
+                for i in range(1, 61)]
+        r = paired(rows)
+        self.assertEqual((r["slowest_cpu_window_start"], r["slowest_10s_batches"],
+                          r["frames_in_slowest_cpu_window"]), (1, 5000, 120))
+        self.assertEqual((r["slowest_frame_window_start"], r["slowest_10s_frames"],
+                          r["batches_in_slowest_frame_window"]), (51, 0, 10000))
+        self.assertEqual((r["total_frames"], r["last_40s_frames"], r["zero_frame_seconds"]),
+                         (600, 360, 10))
+        for bad in (rows[:-1], rows + [rows[-1]], [r[:4] for r in rows],
+                    [r[:4] + [0] for r in rows], [r[:4] + [26] for r in rows]):
+            with self.assertRaises(ValueError):
+                paired(bad)
+        for field, value in [(0, 3), (4, -1), (4, True), (4, 121), (4, 1.5)]:
+            bad = [r.copy() for r in rows]
+            bad[3][field] = value
+            with self.assertRaises(ValueError):
+                paired(bad)
+
+    def test_paired_cli_requires_explicit_mode_and_exact_header(self):
+        worker = MOBILE / "check-worker.py"
+        lines = ["second,active_mhz,cpu_ms,batches,frames"]
+        lines.extend(f"{i},900,590,2000,10" for i in range(1, 61))
+        data = "\n".join(lines) + "\n"
+        for args, sample in [([], data), (["--paired"], data.replace(",frames", "")),
+                             (["--paired"], data + "private-input"),
+                             (["--unknown"], data), (["--paired"], data)]:
+            proc = subprocess.run([sys.executable, "-IB", str(worker), *args],
+                                  input=sample, text=True, capture_output=True, timeout=15)
+            if sample == data and args == ["--paired"]:
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertIn("total_frames=600", proc.stdout.splitlines())
+                self.assertIn("slowest_frame_window_start=1", proc.stdout.splitlines())
+            else:
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertEqual(proc.stdout, "")
+                self.assertNotIn("private-input", proc.stderr)
+
     def test_worker_cli_handles_only_anonymous_complete_rows(self):
         worker = MOBILE / "check-worker.py"
         lines = ["second,active_mhz,cpu_ms,batches"]
