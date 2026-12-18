@@ -23,6 +23,46 @@ def read(path):
 
 
 class Snapshot(unittest.TestCase):
+    def test_worker_full_minute_and_terminal_window(self):
+        worker = MOBILE / "check-worker.py"
+        analyze = runpy.run_path(str(worker))["analyze"]
+        rows = [[i, 900, 590, 2000] for i in range(1, 61)]
+        rows[0][1] = rows[1][1] = 2208
+        rows[57][1] = rows[58][1] = rows[59][1] = 2208
+        rows[-1][3] = 1500
+        result = analyze(rows)
+        self.assertEqual(result["mean_active_mhz"], 1009)
+        self.assertEqual(result["longest_2208_run"], 3)
+        self.assertEqual(result["total_cpu_ms"], 35400)
+        self.assertEqual(result["total_batches"], 119500)
+        self.assertEqual(result["last_40s_batches"], 79500)
+        self.assertEqual(result["slowest_10s_batches"], 19500)
+        for short in (rows[:-1], rows * 2):
+            with self.assertRaises(ValueError):
+                analyze(short)
+        for col, value in ((0, 2), (1, 2400), (2, 0), (3, True), (3, 0)):
+            bad = [r[:] for r in rows]
+            bad[0][col] = value
+            with self.assertRaises(ValueError):
+                analyze(bad)
+
+    def test_worker_cli_handles_only_anonymous_complete_rows(self):
+        worker = MOBILE / "check-worker.py"
+        lines = ["second,active_mhz,cpu_ms,batches"]
+        lines.extend(f"{i},900,590,2000" for i in range(1, 61))
+        for extra in ("", "61,900,590,2000", "private-input"):
+            proc = subprocess.run([sys.executable, "-IB", str(worker)],
+                                  input="\n".join(lines) + "\n" + extra,
+                                  text=True, capture_output=True, timeout=15)
+            if extra:
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertEqual(proc.stdout, "")
+                self.assertNotIn(extra, proc.stderr)
+            else:
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertIn("longest_2208_run=0", proc.stdout.splitlines())
+                self.assertIn("total_batches=120000", proc.stdout.splitlines())
+
     def test_continuous_timing_requires_a_minute_without_gaps(self):
         analyze = runpy.run_path(str(MOBILE / "display" / "check-scene.py"))["analyze"]
         rows = [[i + 1, 1, 28000, 26000, 300, 11500, 0, 0, 12600, 410,
@@ -31,6 +71,8 @@ class Snapshot(unittest.TestCase):
         self.assertEqual((result["elapsed_ms"], result["rate_millihz"]), (60000, 5000))
         self.assertEqual(result["max_gap_ms"], 200)
         self.assertEqual(result["max_gap_after_seq"], 1)
+        self.assertEqual(result["gap_p95_ms"], 200)
+        self.assertEqual(result["min_frames_10s"], 50)
         self.assertEqual(result["frames"], 301)
         self.assertEqual(result["decision_mean_us"], 21000)
         self.assertEqual(result["decision_p95_us"], 21000)
@@ -45,6 +87,24 @@ class Snapshot(unittest.TestCase):
                 analyze(bad, stream=True)
         with self.assertRaises(ValueError):
             analyze(rows)
+
+    def test_slowest_complete_window_tracks_variable_cadence(self):
+        analyze = runpy.run_path(str(MOBILE / "display" / "check-scene.py"))["analyze"]
+        gaps = [160] * 180 + [300] * 40 + [150] * 160
+        stamps = [0]
+        for gap in gaps:
+            stamps.append(stamps[-1] + gap)
+        rows = [[i + 1, 1, 28000, 26000, 300, 11500, 0, 0, 12600, 410,
+                 6200, 1700, 76000, 1, 49000, t] for i, t in enumerate(stamps)]
+        result = analyze(rows, stream=True)
+        self.assertEqual(result["min_frames_10s"], 33)
+        self.assertEqual(result["gap_p95_ms"], 300)
+        self.assertEqual(result["max_gap_after_seq"], 181)
+        # A slow final interval belongs to the last complete window.
+        for i, row in enumerate(rows):
+            row[-1] = 200 * i
+        rows[-1][-1] += 1000
+        self.assertEqual(analyze(rows, stream=True)["min_frames_10s"], 45)
 
     def test_stream_cli_rejects_a_long_handoff_and_hides_input(self):
         checker = MOBILE / "display" / "check-scene.py"
@@ -66,6 +126,8 @@ class Snapshot(unittest.TestCase):
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
         self.assertIn("max_gap_after_seq=48", accepted.stdout.splitlines())
         self.assertIn("max_gap_ms=1249", accepted.stdout.splitlines())
+        self.assertIn("gap_p95_ms=200", accepted.stdout.splitlines())
+        self.assertIn("min_frames_10s=44", accepted.stdout.splitlines())
         self.assertIn("decision_p95_us=23000", accepted.stdout.splitlines())
         for invalid in (1050, 1266, "private-input"):
             rejected = run(invalid) if isinstance(invalid, int) else subprocess.run(

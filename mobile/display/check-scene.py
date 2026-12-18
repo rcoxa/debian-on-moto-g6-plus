@@ -55,8 +55,20 @@ def analyze(rows, *, stream=False):
             groups[name].append(value)
     totals = {"frames": len(rows), "reference_hits": hits}
     if stream:
+        # Count later acknowledgements in (t, t + 10 s] at every frame.
+        # Skip the partial windows at the end. The right edge only advances.
+        right = 0
+        slowest = len(stamps)
+        for left, start in enumerate(stamps):
+            if start + 10000 > stamps[-1]:
+                break
+            while right + 1 < len(stamps) and stamps[right + 1] <= start + 10000:
+                right += 1
+            slowest = min(slowest, right - left)
         totals.update(elapsed_ms=stamps[-1], max_gap_ms=max(gaps),
                       max_gap_after_seq=gaps.index(max(gaps)) + 1,
+                      gap_p95_ms=sorted(gaps)[(95 * len(gaps) - 1) // 100],
+                      min_frames_10s=slowest,
                       rate_millihz=round(1000000 * len(gaps) / stamps[-1]))
     for name, values in groups.items():
         totals[name + "_mean_us"] = round(sum(values) / len(rows))

@@ -296,7 +296,48 @@ RAM38 stopped at startup. The USB source was reporting 75 mA when the monitor re
 
 RAM39 stopped after just six confirmed frames. The last completed USB reading was 973 ms old, beyond the 900 ms freshness limit. The battery reading was 440 ms old. The monitor kept CPU stress disabled. Wireless SSH remained available for all 21 samples over 100 seconds. Each of the five test boots returned to the installed system with both boot partition checks intact.
 
-The experiment still uses CPU preparation, a Pixman reference, GPU readback, a CPU copy and display scaling. The changing texture is synthetic. This measures one timed composition path on the test phone. It does not establish application or video acceleration, an all-core operating point or safe unattended charging. The repository includes the offline timing checker. The board-specific runtime, session data and boot images remain private.
+RAM40 recorded 395 consecutive frames over 62.83 seconds. The CPU worker ran for 30 complete seconds, including six consecutive one-second intervals at 2,208 MHz on one core. The thermal policy reduced its duty cycle at 38.9 °C. The supervisor then stopped both tests when the latest USB measurement reached 1,282 ms from the start of acquisition. The next reading arrived 9 ms later. This was a freshness failure, even though the last reported current was within limits.
+
+RAM41 dropped a diagnostic USB voltage read during the active window and reused the sampler's timestamped readings at GPU startup. Both changes aimed to reduce contention for the shared converter. The monitor kept its separate checks on battery voltage, USB current and temperatures. The age limits and the 80 ms decision deadline stayed in place.
+
+RAM41 stopped after one acknowledged frame. The battery group had taken 688 ms to acquire and was 565 ms old at the check, giving a total of 1,253 ms against a 1,250 ms limit. The next battery measurement completed 74 ms later. The monitor kept the CPU workload off.
+
+RAM42 uses one power monitor to collect both groups and publish a single snapshot in RAM. During the trial the monitor schedules a new sample every 400 ms. The GPU supervisor and the CPU worker controller each check the original timestamps and values. The monitor also enforces its own limits. To test frame pacing, the display bridge keeps the original 84 ms wait for the first 48 frames and requests 40 ms after qualification while composition is active. The idle and input paths stay unchanged.
+
+RAM42 finished the scheduled run with 872 of 872 frames acknowledged in 100.283 seconds. The first 48 averaged 6.18 frames/s. The remaining 824 averaged 8.90 frames/s. The worst ten-second window contained 66 acknowledgements. All 316 power snapshots read by the controller matched the values collected over USB. The peak age measured by the graphics supervisor was 982 ms from acquisition start.
+
+The CPU worker stepped up from 60% to 100% and returned to 60% after about four seconds at full duty when the SoC reached 38.6 °C. It completed the full minute. The 400 mA input request was a controller setting. The highest measured USB sample during CPU work was 424 mA. The charge counter fell by 476 µAh while the gauge still reported 100%. This trial cannot establish net charging.
+
+RAM43 finished 870 frames in 100.500 seconds, with a peak gap of 266 ms. At the one decision point a SoC reading of 37.6 °C prevented the step to 80% duty. The test stayed at 60% for the full minute. RAM44 moved that single decision from ten to sixteen seconds and kept the same temperature limits. The last twelve readings still had to be below 37.5 °C on the SoC, with additional checks on the battery, charger, power input, network and display.
+
+RAM44 reached 80% duty for 4.82 seconds. The SoC reached 39.2 °C and the controller reduced the request to 60%. The 875 acknowledged frames spanned 100.5 seconds. The largest gap was 350 ms after frame 48. The graphics supervisor recorded no GPU or SMMU faults in the three completed trials.
+
+| One temporary run per profile | RAM42 | RAM43 | RAM44 |
+| --- | ---: | ---: | ---: |
+| Acknowledged frames/s, whole run | 8.69 | 8.65 | 8.70 |
+| Acknowledged frames/s after qualification | 8.90 | 8.86 | 8.93 |
+| Fewest acknowledgements in ten seconds | 66 | 66 | 65 |
+| Actual requested duty sequence (%) | 60 → 100 → 60 | 60 | 60 → 80 → 60 |
+| Mean active frequency across 60 intervals (MHz) | 1,005 | 903 | 1,003 |
+| Peak one-second active frequency (MHz) | 2,208 | 1,408 | 2,058 |
+| CPU time during the minute (s) | 37.330 | 35.713 | 36.598 |
+| Total batches completed | 204,628 | 167,401 | 194,663 |
+| Fewest batches in ten seconds | 26,226 | 26,281 | 26,216 |
+| Charge counter change during CPU work (µAh) | −476 | −449 | −454 |
+
+RAM42 completed the most batches, with three consecutive intervals at 2,208 MHz. All three runs had similar throughput in their slowest ten seconds. These short tests do not determine the highest sustainable throughput. All five boots from RAM40 through RAM44 returned to the installed system with both boot partition checks intact.
+
+The GLES worker requires the renderer string to identify an Adreno 508. Per-frame validation also requires a successful draw, readback, color comparison and acknowledgement. A single reading of `gpubusy` after the worker exits cannot establish continuous GPU load. The driver exposes past intervals and may clear that value when idle.
+
+In RAM44 the driver's cumulative time increased in each of seven sampling intervals covering the composition run and remained unchanged in the intervals immediately before and after it. KGSL attributed 7.16 seconds of busy time to 370 MHz. The highest listed level was 700 MHz. The driver's `reset_count` also increases during ordinary GPU starts, so its value alone cannot identify a fault. CPU preparation averaged 29.53 ms per frame, compared with 12.86 ms for GPU submission and readback.
+
+The experiment still uses CPU preparation, a Pixman reference, GPU readback, a CPU copy and display scaling. The changing texture is synthetic. This measures one timed composition path on the test phone. It does not establish application or video acceleration, an all-core operating point or safe unattended charging. The repository includes offline checkers for composition timings and CPU samples. The board-specific runtime, session data and boot images remain private.
+
+#### Checking a minute of CPU work offline
+
+Use `python3 mobile/check-worker.py < worker.csv` with the header `second,active_mhz,cpu_ms,batches` and exactly 60 integer rows in order. Number the intervals from one. Each row records the active frequency derived from the worker's hardware cycle counter, the CPU time it received in milliseconds and the number of batches completed in that nominal second. The script reads standard input, runs no workload and prints only aggregate values. Keep the input local.
+
+`mean_active_mhz` weights each interval equally. `longest_2208_run` counts adjacent intervals whose rounded active frequency equals 2,208 MHz. A frequency sample covers only time scheduled on the CPU. `slowest_10s_batches` reports the smallest sum across all ten-row windows. Compare batch totals only for identical work on the same core. One batch here is 32,000 dependent unsigned multiply-add updates in a volatile loop. The checker cannot establish the origin of counters, thermal safety or the speed of other applications.
 
 #### Checking a composition timing sample offline
 
@@ -310,7 +351,9 @@ Number frames from 1. Use 1 for a reference hit and 0 for a fresh reference. A s
 
 To check a longer run, use `python3 mobile/display/check-scene.py --stream < timings.csv`. Append the column `elapsed_ms` to the header above. For each row, append the time of the display acknowledgement in milliseconds relative to the first acknowledgement. Start at zero, then increase strictly. Use between 49 and 1,536 rows with a total span of at least 60 seconds and less than 2,000 seconds. A gap of 1,250 ms or more fails the check. The original decision deadline still applies to every row.
 
-The reported rate uses the number of intervals divided by their total duration. Divide `rate_millihz` by 1,000 for acknowledged frames per second. The checker reports which frame preceded the longest gap and the nearest-rank 95th percentile for each timed step. A valid trace can still be slow. The check cannot identify the renderer, detect omitted frames with renumbered rows or prove the absence of visual errors.
+The reported rate uses the number of intervals divided by their total duration. Divide `rate_millihz` by 1,000 for acknowledged frames per second. The checker reports which frame preceded the longest gap and the nearest-rank 95th percentile for each timed step. `gap_p95_ms` gives the same percentile for the gaps between acknowledgements.
+
+For each acknowledged frame with at least ten seconds of data remaining, the checker counts subsequent acknowledgements through the next ten seconds, including the right endpoint. `min_frames_10s` is the smallest count. Divide it by ten to get the lowest rate over these complete windows. A valid trace can still be slow. The check cannot identify the renderer, detect omitted frames with renumbered rows or prove the absence of visual errors.
 
 #### Check net battery gain during a workload
 
