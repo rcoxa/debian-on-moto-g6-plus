@@ -54,7 +54,7 @@ Two subsequent [desktop tests with the modem off](docs/server.md#desktop-and-usb
 
 **17 December 2026.** The [Motorola kernel tests](docs/server.md#desktop-and-network-in-the-same-boot) combined automatic Wi-Fi, DNS, HTTPS, time sync and SSH over Wi-Fi and USB. The Adreno 508 scaled 48 live Phosh frames that matched the CPU reference. Phoc still used Pixman for composition. Thermal checks stopped a two-core load after 2.74 seconds and a lighter single-core load after 29.75 seconds.
 
-**18 December 2026.** The [Adreno 508 composed 48 Phosh frames in each of two temporary boots](docs/server.md#composing-a-phosh-scene-on-the-adreno-508) with the rebuilt Motorola kernel. The second sample included a moving test marker. Both boots completed a minute of light single-core work with Wi-Fi and SSH active. The display path still uses CPU copies and returns to Pixman after the sample. Continuous acceleration, sustained peak performance and unattended operation remain unverified. Keep the tests temporary.
+**18 December 2026.** In a temporary boot with the rebuilt Motorola kernel, the [Adreno 508 composed 521 Phosh frames over 82.9 seconds](docs/server.md#continuous-composition-with-a-changing-texture). The test averaged 6.27 acknowledged frames per second with a changing synthetic texture. The power monitor stopped that run early and a later run stopped after six frames. Reliable acceleration, sustained peak performance and unattended charging remain open. Keep the tests temporary.
 
 Results from **15 December 2026** with kernel `7.3.6-evert-probe`, Phosh 0.46.0 and Phoc 0.46.0. The project uses a [community Linux tree](https://github.com/sdm660-mainline/linux/commit/0118400a8373373d698f86f4a123f190d423a7ca) with additional device patches.
 

@@ -270,6 +270,34 @@ Both temporary boots completed a one-minute single-core workload with the deskto
 
 Peaks in the table cover the workload interval. Frequency is the mean of 60 one-second hardware counter estimates while the worker was scheduled. Both runs requested a 400 mA USB input limit and began with a full battery. The gauge stayed at 100% while the charge counter fell slightly during each workload. A partial-charge test with this software, a longer thermal run and testing with changing application textures are still required. Earlier trials with a warmer device crossed the workload stop threshold even at low load. Keep the thermal guards enabled.
 
+#### Continuous composition with a changing texture
+
+Starting with RAM35, the test adds a 96 × 48 texture to the six live Phosh layers. Both the position and the pixels change. The display bridge checks the complete RGB output received over Wayland against the GPU result, verifies the moving texture and waits for the framebuffer driver to accept the update. The first 48 frames qualify the renderer to continue. The last frame and frame 48 show the desktop without the overlay.
+
+RAM35 stopped before the graphics test. The connectivity service exited after a Netlink connection error. The guard kept the modem, GPU workload and CPU task off. Subsequent builds staggered the service starts. This does not establish why the socket failed.
+
+RAM36 presented 615 frames in 100.15 seconds. A 1,466 ms pause after frame 48 exceeded the continuity limit. The CPU worker also stopped after one complete second of measurements. Two processes queried slow power sensors concurrently. The longest observed sampling interval reached 1,178 ms and the worker required fresh authorization every second. The exit status of that worker was unavailable, so the timing remains a possible explanation.
+
+RAM37 shared timestamped power readings between both processes, rejected stale readings and recorded the worker's exit status. The separate monitor retained its thermal limits. The CPU task could request up to a full duty cycle on one core. The kernel still selected the clock speed.
+
+The 521 acknowledged frames in RAM37 spanned 82.90 seconds. The longest gap fell to 250 ms at the transition between frames 48 and 49. This trace passed the timing check. The supervisor rejected a power sample before the scheduled end, bringing the CPU workload to a stop. All recorded voltages, currents and temperatures during that interval were within the stop limits. The exact age of the rejected sample was unavailable. The worker recorded 50 full seconds at 60% duty, with a mean active frequency of 873 MHz. The charger reached 40.4 °C and prevented the step to full duty.
+
+| RAM37 measurement | Result |
+| --- | --- |
+| Acknowledged rate over the timed interval | 6.27 frames/s |
+| Mean CPU preparation per frame | 30.67 ms |
+| Mean GPU submission and readback | 13.07 ms |
+| Decision time, 95th percentile and maximum | 23.80 ms and 42.77 ms |
+| Peak difference from Pixman | Two levels per RGB channel |
+| Single-core CPU time across 50 complete seconds | 29.747 s |
+| Peak SoC and battery temperatures during CPU work | 38.6 °C and 31 °C |
+
+RAM38 stopped at startup. The USB source was reporting 75 mA when the monitor required 500 mA before requesting a reduction to 400 mA. RAM39 can wait for that specific low-current state to clear during the first ten seconds. The physical run started at 500 mA and accepted the 400 mA request at 4.46 seconds. The wait branch was exercised in emulation only. RAM39 also published the battery and USB measurements separately so the renderer could check each timestamp as soon as it was available.
+
+RAM39 stopped after just six confirmed frames. The last completed USB reading was 973 ms old, beyond the 900 ms freshness limit. The battery reading was 440 ms old. The monitor kept CPU stress disabled. Wireless SSH remained available for all 21 samples over 100 seconds. Each of the five test boots returned to the installed system with both boot partition checks intact.
+
+The experiment still uses CPU preparation, a Pixman reference, GPU readback, a CPU copy and display scaling. The changing texture is synthetic. This measures one timed composition path on the test phone. It does not establish application or video acceleration, an all-core operating point or safe unattended charging. The repository includes the offline timing checker. The board-specific runtime, session data and boot images remain private.
+
 #### Checking a composition timing sample offline
 
 Run `python3 mobile/display/check-scene.py < timings.csv` with this header and exactly 48 numeric rows in sequence.
@@ -279,6 +307,10 @@ seq,hit,pack_us,pack_cpu_us,issue_us,read_us,ref_us,ref_cpu_us,wait_us,wait_cpu_
 ```
 
 Number frames from 1. Use 1 for a reference hit and 0 for a fresh reference. A successful frame has status 1. All durations are in microseconds. The CPU columns are thread time. GPU work and reference rendering can overlap inside the wait interval. Both `ready_us` and `panel_us` start at the beginning of preparation. The checker subtracts `pack_us` from `ready_us` to test the decision deadline. It validates timing consistency only. It has no access to pixels, device logs or hardware. Keep recordings private.
+
+To check a longer run, use `python3 mobile/display/check-scene.py --stream < timings.csv`. Append the column `elapsed_ms` to the header above. For each row, append the time of the display acknowledgement in milliseconds relative to the first acknowledgement. Start at zero, then increase strictly. Use between 49 and 1,536 rows with a total span of at least 60 seconds and less than 2,000 seconds. A gap of 1,250 ms or more fails the check. The original decision deadline still applies to every row.
+
+The reported rate uses the number of intervals divided by their total duration. Divide `rate_millihz` by 1,000 for acknowledged frames per second. The checker reports which frame preceded the longest gap and the nearest-rank 95th percentile for each timed step. A valid trace can still be slow. The check cannot identify the renderer, detect omitted frames with renumbered rows or prove the absence of visual errors.
 
 #### Check net battery gain during a workload
 

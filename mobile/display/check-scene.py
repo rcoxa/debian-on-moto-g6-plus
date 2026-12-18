@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Check an anonymous 48-frame composition sample offline. Read only stdin."""
+"""Check a 48-frame sample or a longer anonymous composition trace offline."""
 
+import argparse
 import csv
 import re
 import sys
@@ -10,12 +11,24 @@ FIELDS = (
     "seq,hit,pack_us,pack_cpu_us,issue_us,read_us,ref_us,ref_cpu_us,"
     "wait_us,wait_cpu_us,compare_us,copy_us,panel_us,status,ready_us"
 ).split(",")
+STREAM_FIELDS = FIELDS + ["elapsed_ms"]
 COUNT = 48
+MAX_FRAMES = 1536
 BUDGET_US = 80000
 
 
-def analyze(rows):
-    if len(rows) != COUNT:
+def analyze(rows, *, stream=False):
+    if stream:
+        if not COUNT < len(rows) <= MAX_FRAMES:
+            raise ValueError("unexpected stream length")
+        if any(len(row) != len(STREAM_FIELDS) or type(row[-1]) is not int for row in rows):
+            raise ValueError("unexpected stream fields")
+        stamps = [row[-1] for row in rows]
+        gaps = [b - a for a, b in zip(stamps, stamps[1:])]
+        if stamps[0] != 0 or not 60000 <= stamps[-1] < 2000000 or min(gaps) < 1 or max(gaps) >= 1250:
+            raise ValueError("invalid presentation timeline")
+        rows = [row[:-1] for row in rows]
+    elif len(rows) != COUNT:
         raise ValueError("expected one complete sample")
     groups = {name: [] for name in ("pack", "gpu", "wait", "compare", "copy",
                                     "decision", "ready", "panel")}
@@ -40,25 +53,36 @@ def analyze(rows):
         for name, value in zip(groups, (pack, issue + read, wait, compare, copy,
                                         decision, ready, panel)):
             groups[name].append(value)
-    totals = {"frames": COUNT, "reference_hits": hits}
+    totals = {"frames": len(rows), "reference_hits": hits}
+    if stream:
+        totals.update(elapsed_ms=stamps[-1], max_gap_ms=max(gaps),
+                      max_gap_after_seq=gaps.index(max(gaps)) + 1,
+                      rate_millihz=round(1000000 * len(gaps) / stamps[-1]))
     for name, values in groups.items():
-        totals[name + "_mean_us"] = round(sum(values) / COUNT)
+        totals[name + "_mean_us"] = round(sum(values) / len(rows))
+        if stream:
+            totals[name + "_p95_us"] = sorted(values)[(95 * len(values) - 1) // 100]
         totals[name + "_max_us"] = max(values)
     return totals
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stream", action="store_true", help="require a continuous minute of acknowledgements")
+    stream = parser.parse_args().stream
+    fields = STREAM_FIELDS if stream else FIELDS
+    limit = MAX_FRAMES if stream else COUNT
     try:
         data = csv.reader(sys.stdin, strict=True)
-        if next(data, None) != FIELDS:
+        if next(data, None) != fields:
             raise ValueError("unexpected header")
         rows = []
         for row in data:
-            if (len(rows) >= COUNT or len(row) != len(FIELDS) or
+            if (len(rows) >= limit or len(row) != len(fields) or
                     not all(re.fullmatch(r"[0-9]{1,7}", x) for x in row)):
                 raise ValueError("unexpected fields")
             rows.append(list(map(int, row)))
-        result = analyze(rows)
+        result = analyze(rows, stream=stream)
     except (ValueError, csv.Error, OSError):
         sys.exit("Rejected incomplete, inconsistent or late sample.")
     for key, value in result.items():

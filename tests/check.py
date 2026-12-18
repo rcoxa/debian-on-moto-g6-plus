@@ -9,6 +9,7 @@ import re
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -22,6 +23,58 @@ def read(path):
 
 
 class Snapshot(unittest.TestCase):
+    def test_continuous_timing_requires_a_minute_without_gaps(self):
+        analyze = runpy.run_path(str(MOBILE / "display" / "check-scene.py"))["analyze"]
+        rows = [[i + 1, 1, 28000, 26000, 300, 11500, 0, 0, 12600, 410,
+                 6200, 1700, 76000, 1, 49000, i * 200] for i in range(301)]
+        result = analyze(rows, stream=True)
+        self.assertEqual((result["elapsed_ms"], result["rate_millihz"]), (60000, 5000))
+        self.assertEqual(result["max_gap_ms"], 200)
+        self.assertEqual(result["max_gap_after_seq"], 1)
+        self.assertEqual(result["frames"], 301)
+        self.assertEqual(result["decision_mean_us"], 21000)
+        self.assertEqual(result["decision_p95_us"], 21000)
+        for bad in (rows[:-1], rows[:48], rows * 6, [row[:-1] for row in rows]):
+            with self.assertRaises(ValueError):
+                analyze(bad, stream=True)
+        for i, k, value in [(0, -1, -1), (250, -1, 49800), (300, -1, 61050),
+                            (300, -1, True), (218, 0, 217), (299, 13, 2)]:
+            bad = [r.copy() for r in rows]
+            bad[i][k] = value
+            with self.assertRaises(ValueError):
+                analyze(bad, stream=True)
+        with self.assertRaises(ValueError):
+            analyze(rows)
+
+    def test_stream_cli_rejects_a_long_handoff_and_hides_input(self):
+        checker = MOBILE / "display" / "check-scene.py"
+        fields = runpy.run_path(str(checker))["STREAM_FIELDS"]
+
+        def run(pause):
+            lines = [",".join(fields)]
+            for n in range(1, 302):
+                ready = 51000 if n <= 16 else 49000
+                elapsed = (n - 1) * 200 + (pause if n > 48 else 0)
+                row = [n, 1, 28000, 26000, 300, 11500, 0, 0, 12600, 410,
+                       6200, 1700, 76000, 1, ready, elapsed]
+                lines.append(",".join(map(str, row)))
+            return subprocess.run([sys.executable, "-IB", str(checker), "--stream"],
+                                  input="\n".join(lines) + "\n", text=True,
+                                  capture_output=True, timeout=15)
+
+        accepted = run(1049)
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertIn("max_gap_after_seq=48", accepted.stdout.splitlines())
+        self.assertIn("max_gap_ms=1249", accepted.stdout.splitlines())
+        self.assertIn("decision_p95_us=23000", accepted.stdout.splitlines())
+        for invalid in (1050, 1266, "private-input"):
+            rejected = run(invalid) if isinstance(invalid, int) else subprocess.run(
+                [sys.executable, "-IB", str(checker), "--stream"],
+                input=invalid, text=True, capture_output=True, timeout=15)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertEqual(rejected.stdout, "")
+            self.assertNotIn("private-input", rejected.stderr)
+
     def test_composition_timing_and_decision_budget(self):
         analyze = runpy.run_path(str(MOBILE / "display" / "check-scene.py"))["analyze"]
         row = [1, 1, 28000, 26000, 300, 11500, 0, 0, 12600, 410,
