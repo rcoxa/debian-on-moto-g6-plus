@@ -23,6 +23,51 @@ def read(path):
 
 
 class Snapshot(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix" and shutil.which("aarch64-linux-gnu-gcc")
+                         and shutil.which("qemu-aarch64"), "ARM64 toolchain and QEMU required")
+    def test_packed_texture_boundaries_on_arm64(self):
+        source = MOBILE / "display" / "test-evert-equal.c"
+        with tempfile.TemporaryDirectory() as d:
+            binary = Path(d) / "check"
+            subprocess.run(["aarch64-linux-gnu-gcc", "-O2", "-std=gnu11", "-Wall",
+                            "-Wextra", "-Werror", "-pthread", "-static", str(source),
+                            "-o", str(binary)], check=True, timeout=30)
+            subprocess.run(["qemu-aarch64", str(binary)], check=True, timeout=30)
+
+    def test_layer_counters_and_accounting(self):
+        tool = MOBILE / "display" / "check-staging.py"
+        analyze = runpy.run_path(str(tool))["analyze"]
+        rows = [[i, 100, 3000, 0, 100, 50, 50, 0, 0] for i in range(1, 7)]
+        rows[4][3:8] = [800, 100, 50, 48, 1441]
+        result = analyze(rows)
+        self.assertEqual((result["samples"], result["matches"]), (300, 298))
+        self.assertEqual(result["layer_total_mean_us"], 400)
+        self.assertEqual(result["compare_basis_points"], 9000)
+        for k, v in [(0, 1), (1, -1), (2, 2**32), (3, 1), (4, False),
+                     (5, 51), (6, 49), (6, 51), (7, 1), (8, 51)]:
+            invalid = [row.copy() for row in rows]
+            invalid[2][k] = v
+            with self.assertRaises(ValueError):
+                analyze(invalid)
+        for count in (0, 1, 2881):
+            rows[4][7] = count
+            with self.assertRaises(ValueError):
+                analyze(rows)
+        for invalid in (rows[:5], rows + rows, [row[:-1] for row in rows]):
+            with self.assertRaises(ValueError):
+                analyze(invalid)
+
+    def test_layer_cli_rejects_trailing_data_privately(self):
+        tool = MOBILE / "display" / "check-staging.py"
+        data = ",".join(runpy.run_path(str(tool))["FIELDS"]) + "\n"
+        data += "".join(f"{i},100,3000,0,100,50,50,0,0\n" for i in range(1, 7))
+        for suffix in ("", "private-example\n", "7,100,3000,0,100,50,50,0,0\n"):
+            result = subprocess.run([sys.executable, "-IB", str(tool)], input=data + suffix,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, int(bool(suffix)))
+            self.assertNotIn("private-example", result.stdout + result.stderr)
+            self.assertEqual("matches=300" in result.stdout, not suffix)
+
     def test_worker_full_minute_and_terminal_window(self):
         worker = MOBILE / "check-worker.py"
         analyze = runpy.run_path(str(worker))["analyze"]

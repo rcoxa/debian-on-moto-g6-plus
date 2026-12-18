@@ -333,6 +333,51 @@ In RAM44 the driver's cumulative time increased in each of seven sampling interv
 
 The experiment still uses CPU preparation, a Pixman reference, GPU readback, a CPU copy and display scaling. The changing texture is synthetic. This measures one timed composition path on the test phone. It does not establish application or video acceleration, an all-core operating point or safe unattended charging. The repository includes offline checkers for composition timings and CPU samples. The board-specific runtime, session data and boot images remain private.
 
+#### Texture preparation and frame pacing
+
+RAM45 measured six Phosh layers before the GPU composed the scene. Two of 5,250 layer comparisons required a copy. Checking the source against the saved pixels took 29.29 ms per frame, over 99% of the measured time inside the six layers. A reused buffer can contain new pixels, so a matching address alone cannot establish that the texture is unchanged.
+
+In RAM46, the renderer compares tightly packed, unscaled pixels with ARM NEON. For buffers of at least 512 KiB, one helper can check half the bytes while the caller checks the rest. Both finish before the renderer releases the read mapping. A difference takes the existing row path, which copies from the first changed row onward. Padded or downscaled inputs keep the row path. Each frame still needs a full output check and a framebuffer acknowledgement. The [comparison code](../mobile/display/evert-equal.h) is an isolated component for one long-lived renderer. Its helper lasts until process exit. Keep the mappings readable and stable during comparison, and do not unload the code while the helper exists.
+
+To run the [boundary test](../mobile/display/test-evert-equal.c) on a Debian host with an ARM64 cross compiler, static libc and QEMU user mode, run `python3 -B tests/check.py` at the repository root and check that `test_packed_texture_boundaries_on_arm64` ran. It exercises unaligned ends at a protected page, mutations in each half and the serial fallback. It does not access a phone.
+
+RAM47 used the last acknowledged rendering time to choose the next wait after qualification. It targeted 75 ms from the start of a frame, with a minimum wait of 12 ms. Touch, idle and stop handling stayed in place. The previous wait was 40 ms on top of rendering. Each variant ran once on the same handset. The CPU job ran on one core for a minute with automatic thermal limits.
+
+| Measured quantity | RAM45 | RAM46 | RAM47 |
+|---|---:|---:|---:|
+| Acknowledged frames | 875 | 942 | 1,207 |
+| First to last acknowledgement (s) | 100.23 | 100.42 | 100.73 |
+| Frames/s across the run | 8.72 | 9.37 | 11.97 |
+| Frames/s during CPU work | 9.00 | 9.57 | 12.38 |
+| Mean preparation (ms) | 29.55 | 20.53 | 19.92 |
+| Mean layer comparison (ms) | 29.29 | 20.25 | 19.66 |
+| Median / 95th percentile gap (ms) | 117 / 150 | 100 / 134 | 83 / 100 |
+| Longest gap (ms) | 250 | 234 | 167 |
+| Longest validation decision (ms) | 67.38 | 62.81 | 77.27 |
+| CPU batches in one minute | 193,497 | 184,789 | 127,881 |
+
+GPU activity continued across the measured intervals. KGSL attributed 13.52 s of busy time to 160, 240 and 370 MHz on RAM47. Its fastest sustained graphics result came with lower CPU throughput. At 17.28 s into the job, a 39.8 °C SoC reading reduced the requested CPU duty from 60% to 40%. Initial temperatures varied across runs. The results cannot isolate the cause of the CPU difference. The slowest complete decision had only 2.73 ms left within the 80 ms limit. The measurement excludes preparation and display transfer.
+
+A follow-up targeting 90 ms (RAM48) stopped when the charger sensor reached 40.9 °C, above the lab cutoff of 40.8 °C. The driver had acknowledged 228 frames over 23.72 s. The CPU job never started. This partial trace is excluded from the table. All four temporary sessions returned to the installed OS with both boot images unchanged.
+
+The changing test tile is synthetic. Only one or two updates to the six underlying layers required copying in each complete run. These results do not establish video, browser or touch performance, sustained maximum clocks or safe unattended charging.
+
+For an offline review, feed six rows of cumulative layer counters to [check-staging.py](../mobile/display/check-staging.py). Use layers 1 through 6 in order, all covering the same 48 to 1,536 frames. The limit of 1,440 copied lines per changed sample is specific to this scene. Timing columns contain totals in microseconds. `matches` counts unchanged layer samples. `scaled` counts half-size conversions. Times in the output are sums across the six layers divided by the frame count. The layer total excludes the rest of frame preparation. Each basis point is 0.01% of measured layer time.
+
+```sh
+python3 -IB mobile/display/check-staging.py <<'CSV'
+layer,acquire_us,compare_us,copy_us,release_us,frames,matches,copied_rows,scaled
+1,240,180000,0,480,48,48,0,0
+2,240,180000,0,480,48,48,0,0
+3,240,180000,0,480,48,48,0,0
+4,240,180000,0,480,48,48,0,0
+5,240,180000,0,480,48,48,0,0
+6,240,180000,0,480,48,48,0,0
+CSV
+```
+
+These illustrative counters give 288 matches and 22,500 µs of comparison per frame. The checker validates accounting only. It cannot verify pixels or prove the GPU was used.
+
 #### Checking a minute of CPU work offline
 
 Use `python3 mobile/check-worker.py < worker.csv` with the header `second,active_mhz,cpu_ms,batches` and exactly 60 integer rows in order. Number the intervals from one. Each row records the active frequency derived from the worker's hardware cycle counter, the CPU time it received in milliseconds and the number of batches completed in that nominal second. The script reads standard input, runs no workload and prints only aggregate values. Keep the input local.
